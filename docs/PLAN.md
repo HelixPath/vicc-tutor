@@ -51,22 +51,27 @@ Genet Med 2022). Teaching tool only — not for clinical sign-out.
   are JavaScript apps, so their variant routes need a check in a real browser (TODO in links.ts).
 
 ## Interface (changed 2026-12-15 at the user's request)
-Three tabs (URL hash #links, #calculator, #guided):
+Two tabs (URL hash #links, #calculator). The 9-step guided wizard was **removed** at the user's request
+(its code is in git history, commit before "Remove guided steps"). The evidence engine (`evaluate.ts`) and
+its tests are kept but no screen uses it now; the calculator uses its `resolveExclusions`.
 - **Variant & links** (start page): one box takes `NM_… c.…` (looked up online), a gene (`MSH2`) or a gene and
   change (`BRAF V600E`). Every source opens as a card on that variant or gene; a badge says whether it opens
-  the variant, the gene, or only the home page. CIViC ids come from the CIViC API.
-- **Score calculator**: click criteria; the same exclusion rules (exclusions.ts) and class bands decide the
-  total. Excluded criteria stay selected with the reason shown; contradicting pairs (OP1/SBP1, OS2/SBS2 —
-  `CONFLICTING_PAIRS`, derived) are flagged. "Copy from guided steps" loads the criteria met there.
-- **Guided steps**: the original 9-step wizard.
+  the variant, the gene, or only the home page. What the lookup finds is listed under the links as facts,
+  grouped by source; nothing is scored automatically.
+- **Score calculator**: click criteria. Beside the score, "How this score was calculated" explains it:
+  1. criteria selected; 2. overlap check strongest-first (RESOLUTION_ORDER), each criterion counted or not
+  counted with the rule, its SOP source and rationale (derived rules labelled); 3. the sum written out
+  (oncogenic, benign, total); 4. the class band the total falls in; 5. points needed to reach the
+  neighbouring classes; contradictions (CONFLICTING_PAIRS, derived) as warnings.
+  Logic: `engine/calculator.ts`, `engine/explain.ts`. Wording: `content/calcText.ts` (pathologist-editable).
 
 ## Online lookup (added 2026-12-14)
 Paste e.g. `NM_000251.3 c.2027C>T p.Ser676Leu` in "Look up a variant online" (`src/lookup/`).
 - **Ensembl VEP** resolves the HGVS: gene, p. notation, consequence, GRCh38 and GRCh37 positions. Alleles
   are turned to the + strand, checked against the reference genome, and indels are left-aligned (VCF/gnomAD
   style). These identity fields are filled in straight away (replacing what was there).
-- Everything else is a **suggestion** shown in its step; nothing changes the case until the resident clicks
-  Accept, which records the source (with URL) and the lookup date:
+- Everything else is listed as facts under the links (originally per-step suggestions to accept; since the
+  guided steps were removed they are information only):
   variant type (VEP, 6.2) · gnomAD v4 highest ancestry-group AF or "absent" (6.3) · ClinVar exact-match
   classification (6.4) · cancerhotspots.org counts (6.5) · UniProt accession + features covering the residue
   (6.6) · REVEL (MyVariant/dbNSFP), AlphaMissense, CADD, SpliceAI scores (6.8).

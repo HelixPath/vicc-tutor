@@ -38,7 +38,6 @@ export function LookupBar() {
   };
   const id = useId();
   const running = lookup.status === 'running';
-  const pending = lookup.suggestions.filter((s) => s.status === 'pending').length;
 
   return (
     <section className="rounded-lg border border-slate-300 bg-white p-4" aria-labelledby={`${id}-h`}>
@@ -74,8 +73,8 @@ export function LookupBar() {
       </form>
       <p className="mt-1 text-xs text-slate-600">
         A transcript + c. change is looked up online (Ensembl and others) to fill in gene, HGVS and position, so links open the
-        variant itself. A gene alone opens gene pages. Data found online appear as suggestions in the guided steps: nothing is
-        scored until you accept it.
+        variant itself. A gene alone opens gene pages. What the online lookup finds is listed below the links; nothing is
+        scored automatically.
       </p>
 
       <div aria-live="polite">
@@ -98,7 +97,7 @@ export function LookupBar() {
               {fmt(lookup.identity.grch37)}
             </p>
             <p>
-              Looked up {lookup.fetchedOn}. {pending > 0 ? `${pending} suggestion${pending === 1 ? '' : 's'} waiting in the steps below.` : 'No suggestions waiting.'}
+              Looked up {lookup.fetchedOn}. Findings are listed under the links.
             </p>
             <ul className="flex flex-wrap gap-1.5" aria-label="Sources">
               {Object.entries(lookup.sources).map(([name, st]) => (

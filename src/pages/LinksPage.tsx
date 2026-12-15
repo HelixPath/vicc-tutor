@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FoundOnline } from '../components/FoundOnline';
 import { LookupBar } from '../components/LookupBar';
 import { LINK_GROUPS } from '../content/linkGroups';
 import { RESOURCES } from '../content/resources';
@@ -12,10 +13,9 @@ const LEVEL: Record<LinkLevel, { label: string; cls: string }> = {
   home: { label: 'Home page: search there', cls: 'bg-slate-200 text-slate-800' },
 };
 
-export function LinksPage({ onGuided }: { onGuided: () => void }) {
+export function LinksPage() {
   const variant = useCaseStore((s) => s.evidence.variant);
   const uniprotAccession = useCaseStore((s) => s.evidence.domain.uniprotAccession);
-  const lookup = useCaseStore((s) => s.lookup);
   const [civic, setCivic] = useState<CivicIds>({});
   const gene = variant.gene.trim().toUpperCase();
   const change = shortProtein(variant.pDot)?.short ?? null;
@@ -30,7 +30,6 @@ export function LinksPage({ onGuided }: { onGuided: () => void }) {
     };
   }, [gene, change]);
 
-  const pending = lookup.suggestions.filter((s) => s.status === 'pending').length;
   const title = gene ? `${gene}${variant.pDot ? ` ${variant.pDot}` : ''}${variant.cDot ? ` (${variant.transcript}:${variant.cDot})` : ''}` : '';
 
   return (
@@ -44,11 +43,6 @@ export function LinksPage({ onGuided }: { onGuided: () => void }) {
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-2xl font-semibold">Sources for {title}</h2>
-            {pending > 0 && (
-              <button type="button" onClick={onGuided} className="rounded bg-violet-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-700">
-                {pending} value{pending === 1 ? '' : 's'} found online: review in guided steps →
-              </button>
-            )}
           </div>
           {LINK_GROUPS.map((g) => (
             <section key={g.title} aria-labelledby={`grp-${g.title}`}>
@@ -84,6 +78,7 @@ export function LinksPage({ onGuided }: { onGuided: () => void }) {
               </ul>
             </section>
           ))}
+          <FoundOnline />
           <p className="text-sm text-slate-600">
             gnomAD, GeneBe, SpliceAI and UCSC need the genomic position: enter a transcript and c. change to open the variant
             there. COSMIC asks you to log in first.

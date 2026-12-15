@@ -1,13 +1,11 @@
 import { useEffect, useId, useState } from 'react';
 import { CalculatorPage } from './pages/CalculatorPage';
 import { LinksPage } from './pages/LinksPage';
-import { WizardPage } from './pages/WizardPage';
 import { useCaseStore } from './store/caseStore';
 
 const TABS = [
   { id: 'links', label: 'Variant & links' },
   { id: 'calculator', label: 'Score calculator' },
-  { id: 'guided', label: 'Guided steps' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -96,9 +94,8 @@ export function App() {
       </header>
 
       <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-4">
-        {tab === 'links' && <LinksPage onGuided={() => go('guided')} />}
+        {tab === 'links' && <LinksPage />}
         {tab === 'calculator' && <CalculatorPage />}
-        {tab === 'guided' && <WizardPage />}
       </main>
 
       <footer className="sticky bottom-0 border-t border-slate-300 bg-white px-4 py-2 text-center text-sm text-slate-800">

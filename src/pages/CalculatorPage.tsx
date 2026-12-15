@@ -1,10 +1,11 @@
-import { calculate } from '../engine/calculator';
+import { CALC_TEXT } from '../content/calcText';
+import { explain } from '../engine/explain';
 import { CLASS_BANDS } from '../engine/classify';
 import { CRITERIA } from '../engine/criteria';
 import { formatBand, formatPoints } from '../engine/format';
-import type { CriterionCode, Direction, Strength } from '../engine/types';
+import type { Direction, Strength } from '../engine/types';
 import { BAND_COLOUR, PointsBar } from '../components/PointsBar';
-import { useCaseStore, useEvaluation } from '../store/caseStore';
+import { useCaseStore } from '../store/caseStore';
 
 const STRENGTHS: Strength[] = ['very strong', 'strong', 'moderate', 'supporting'];
 const SIDES: { dir: Direction; title: string; on: string }[] = [
@@ -16,24 +17,14 @@ export function CalculatorPage() {
   const selected = useCaseStore((s) => s.calcSelected);
   const toggle = useCaseStore((s) => s.toggleCriterion);
   const setSelected = useCaseStore((s) => s.setCalcSelected);
-  const guided = useEvaluation();
-  const r = calculate(selected);
+  const { result: r, steps } = explain(selected);
   const excludedBy = new Map(r.excluded.map((x) => [x.code, x]));
-  const fromGuided: CriterionCode[] = [...guided.applied.map((a) => a.code), ...guided.excluded.map((x) => x.code)];
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="order-2 space-y-6 lg:order-1">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-2xl font-semibold">Score calculator</h2>
-          <button
-            type="button"
-            onClick={() => setSelected(fromGuided)}
-            disabled={fromGuided.length === 0}
-            className="rounded border border-slate-400 bg-white px-3 py-1.5 text-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-700 disabled:opacity-40"
-          >
-            Copy from guided steps
-          </button>
           <button
             type="button"
             onClick={() => setSelected([])}
@@ -99,49 +90,56 @@ export function CalculatorPage() {
       </div>
 
       <aside aria-label="Calculated score" className="order-1 lg:order-2">
-        <div className="space-y-3 rounded-lg border border-slate-300 bg-white p-4 lg:sticky lg:top-4">
+        <div className="space-y-3 rounded-lg border border-slate-300 bg-white p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
           <p aria-live="polite">
             <span className="text-4xl font-bold tabular-nums">{formatPoints(r.total)}</span>
             <span className="sr-only"> points, </span>
             <span className={`mt-1 block rounded px-2 py-1 text-lg font-semibold ${BAND_COLOUR[r.band.className]}`}>{r.band.label}</span>
           </p>
           <PointsBar total={r.total} />
-          <div>
-            <h3 className="text-sm font-semibold">Counted</h3>
-            {r.applied.length === 0 ? (
-              <p className="text-sm text-slate-600">Nothing selected.</p>
-            ) : (
-              <ul className="text-sm tabular-nums">
-                {r.applied.map((a) => (
-                  <li key={a.code} className="flex justify-between">
-                    <span>{a.code}</span>
-                    <span>{formatPoints(a.points)}</span>
-                  </li>
-                ))}
-                <li className="mt-1 flex justify-between border-t border-slate-300 pt-1 font-semibold">
-                  <span>Total</span>
-                  <span>{formatPoints(r.total)}</span>
+          <section aria-labelledby="how-h" className="border-t border-slate-300 pt-3">
+            <h3 id="how-h" className="font-semibold">
+              How this score was calculated
+            </h3>
+            <ol className="mt-2 space-y-3">
+              {steps.map((st, i) => (
+                <li key={st.title}>
+                  <p className="text-sm font-semibold">
+                    {i + 1}. {st.title}
+                  </p>
+                  <ul className="mt-1 space-y-1 text-sm">
+                    {st.lines.map((l) => (
+                      <li
+                        key={l.text}
+                        className={
+                          l.tone === 'excluded'
+                            ? 'rounded bg-amber-50 px-2 py-1 text-amber-950'
+                            : l.tone === 'warning'
+                              ? 'rounded bg-amber-100 px-2 py-1 font-medium text-amber-950'
+                              : l.tone === 'counted'
+                                ? 'text-slate-900'
+                                : 'text-slate-800'
+                        }
+                        role={l.tone === 'warning' ? 'alert' : undefined}
+                      >
+                        {l.tone === 'counted' && <span aria-hidden="true">✓ </span>}
+                        {l.tone === 'excluded' && <span aria-hidden="true">✗ </span>}
+                        {l.text}
+                      </li>
+                    ))}
+                  </ul>
                 </li>
-              </ul>
-            )}
-          </div>
-          {r.excluded.length > 0 && (
-            <div>
-              <h3 className="text-sm font-semibold">Selected, not counted</h3>
-              <ul className="text-sm text-slate-700">
-                {r.excluded.map((x) => (
-                  <li key={x.code}>
-                    {x.code}: because {x.by} applies
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {r.conflicts.map((c) => (
-            <p key={c.a + c.b} role="alert" className="rounded bg-amber-100 px-2 py-1 text-sm font-medium text-amber-950">
-              {c.a} and {c.b} contradict each other. {c.text}
-            </p>
-          ))}
+              ))}
+            </ol>
+          </section>
+          <details className="text-sm">
+            <summary className="cursor-pointer font-semibold">The method in general</summary>
+            <ol className="mt-1 list-decimal space-y-1 pl-5">
+              {CALC_TEXT.method.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ol>
+          </details>
           <details className="text-sm">
             <summary className="cursor-pointer font-semibold">Class bands</summary>
             <ul className="mt-1">

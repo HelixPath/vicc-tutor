@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { emptyCase } from '../engine/emptyCase';
-import { applyIdentity, applySuggestion, fillCoords } from '../lookup/apply';
+import { applyIdentity, fillCoords } from '../lookup/apply';
 import {
   alphaMissense,
   clinvarTitleMatches,
@@ -20,7 +20,6 @@ import {
 } from '../lookup/interpret';
 import { parseProteinSubstitution, parseQuery, proteinPosition } from '../lookup/parse';
 import { RETRY_DELAYS_MS, runLookup } from '../lookup/runLookup';
-import type { Suggestion } from '../lookup/types';
 import { mockFetch, msh2Routes } from './fixtures/lookupMocks';
 
 RETRY_DELAYS_MS.splice(0, RETRY_DELAYS_MS.length, 0, 0);
@@ -364,17 +363,6 @@ describe('runLookup branches (mocked APIs)', () => {
 });
 
 describe('apply', () => {
-  const sug = (target: Suggestion['target']): Suggestion => ({
-    id: 'x',
-    step: '6.3',
-    field: 'f',
-    value: 'v',
-    source: 'gnomAD',
-    url: 'https://example.org',
-    target,
-    status: 'pending',
-  });
-
   it('fills identity for the case build and switches builds', () => {
     const e = emptyCase();
     const id = {
@@ -392,26 +380,5 @@ describe('apply', () => {
     expect(e.variant).toMatchObject({ genomeBuild: 'GRCh37', pos: 47703527 });
     fillCoords(e, { ...id, grch37: null }, 'GRCh37');
     expect(e.variant.pos).toBeNull();
-  });
-
-  it('records source and date with accepted values', () => {
-    const e = emptyCase();
-    applySuggestion(e, sug({ kind: 'gnomad', absent: false, maxMaf: 0.004, version: 'v4' }), '2026-12-14');
-    expect(e.population).toMatchObject({ maxMaf: 0.004, gnomadVersion: 'v4', gnomadStatus: null });
-    expect(e.population.ref).toEqual({ source: 'gnomAD (online lookup: https://example.org)', searchDate: '2026-12-14' });
-    applySuggestion(e, sug({ kind: 'gnomad', absent: true, maxMaf: null, version: 'v4' }), '2026-12-14');
-    expect(e.population.gnomadStatus).toBe('absent');
-
-    applySuggestion(e, sug({ kind: 'toolScore', tool: 'REVEL', score: '0.9' }), '2026-12-14');
-    expect(e.computational.tools.REVEL).toMatchObject({ score: '0.9', prediction: null });
-    applySuggestion(e, sug({ kind: 'clinvar', germlinePathogenic: true, note: 'P' }), '2026-12-14');
-    expect(e.prior).toMatchObject({ clinvarGermlinePathogenic: true, clinvarNote: 'P' });
-    applySuggestion(e, sug({ kind: 'hotspotCounts', atResidue: 5, exact: 2 }), '2026-12-14');
-    expect(e.hotspot).toMatchObject({ tumoursAtResidue: 5, tumoursWithExactChange: 2, hotspotSource: 'cancerhotspots.org' });
-    applySuggestion(e, sug({ kind: 'uniprotAccession', accession: 'P1' }), '2026-12-14');
-    applySuggestion(e, sug({ kind: 'domainDescription', text: 'Domain' }), '2026-12-14');
-    expect(e.domain).toMatchObject({ uniprotAccession: 'P1', domainDescription: 'Domain', criticalDomain: null });
-    applySuggestion(e, sug({ kind: 'variantType', value: 'nonsense' }), '2026-12-14');
-    expect(e.variant.variantType).toBe('nonsense');
   });
 });

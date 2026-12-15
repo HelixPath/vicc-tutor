@@ -1,10 +1,8 @@
-import { useMemo } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { emptyCase } from '../engine/emptyCase';
-import { evaluate } from '../engine/evaluate';
-import type { CaseEvidence, CriterionCode, EvaluationResult, GenomeBuild } from '../engine/types';
-import { applyIdentity, applySuggestion, fillCoords } from '../lookup/apply';
+import type { CaseEvidence, CriterionCode, GenomeBuild } from '../engine/types';
+import { applyIdentity, fillCoords } from '../lookup/apply';
 import { runLookup } from '../lookup/runLookup';
 import type { FetchLike, LookupOutcome } from '../lookup/types';
 
@@ -35,16 +33,12 @@ export function localDate(d = new Date()): string {
 interface CaseState {
   label: string;
   evidence: CaseEvidence;
-  stepIndex: number;
   lookup: LookupState;
   setLabel: (label: string) => void;
-  setStep: (index: number) => void;
   /** Apply a change to a copy of the evidence. */
   update: (mutate: (draft: CaseEvidence) => void) => void;
   reset: () => void;
   runLookup: (query: string, f?: FetchLike) => Promise<void>;
-  acceptSuggestion: (id: string) => void;
-  dismissSuggestion: (id: string) => void;
   /** Change genome build; refills coordinates from the lookup when one was done. */
   setBuild: (build: GenomeBuild) => void;
   /** Gene (and optional p. change) typed without a transcript: no lookup, gene-level links. */
@@ -55,24 +49,22 @@ interface CaseState {
   setCalcSelected: (codes: CriterionCode[]) => void;
 }
 
-// M2: a single working case, autosaved to localStorage. M4 replaces this with a case list.
+// A single working case (variant, online lookup, calculator selection), autosaved to localStorage.
 export const useCaseStore = create<CaseState>()(
   persist(
     (set, get) => ({
       label: 'Untitled teaching case',
       evidence: emptyCase(),
-      stepIndex: 0,
       lookup: emptyLookup(),
       calcSelected: [],
       setLabel: (label) => set({ label }),
-      setStep: (stepIndex) => set({ stepIndex }),
       update: (mutate) =>
         set((s) => {
           const draft = structuredClone(s.evidence);
           mutate(draft);
           return { evidence: draft };
         }),
-      reset: () => set({ evidence: emptyCase(), stepIndex: 0, label: 'Untitled teaching case', lookup: emptyLookup(), calcSelected: [] }),
+      reset: () => set({ evidence: emptyCase(), label: 'Untitled teaching case', lookup: emptyLookup(), calcSelected: [] }),
       runLookup: async (query, f) => {
         set({ lookup: { ...emptyLookup(), query, status: 'running', fetchedOn: localDate() } });
         const outcome = await runLookup(query, f);
@@ -87,19 +79,6 @@ export const useCaseStore = create<CaseState>()(
           return { evidence, lookup: { ...s.lookup, ...outcome, status: 'done' } };
         });
       },
-      acceptSuggestion: (id) =>
-        set((s) => {
-          const sug = s.lookup.suggestions.find((x) => x.id === id);
-          if (!sug) return {};
-          const evidence = structuredClone(s.evidence);
-          applySuggestion(evidence, sug, s.lookup.fetchedOn);
-          const suggestions = s.lookup.suggestions.map((x) => (x.id === id ? { ...x, status: 'accepted' as const } : x));
-          return { evidence, lookup: { ...s.lookup, suggestions } };
-        }),
-      dismissSuggestion: (id) =>
-        set((s) => ({
-          lookup: { ...s.lookup, suggestions: s.lookup.suggestions.map((x) => (x.id === id ? { ...x, status: 'dismissed' as const } : x)) },
-        })),
       setGeneOnly: (gene, pDot) =>
         set((s) => {
           const evidence = structuredClone(s.evidence);
@@ -131,8 +110,3 @@ export const useCaseStore = create<CaseState>()(
     },
   ),
 );
-
-export function useEvaluation(): EvaluationResult {
-  const evidence = useCaseStore((s) => s.evidence);
-  return useMemo(() => evaluate(evidence), [evidence]);
-}
