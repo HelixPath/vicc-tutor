@@ -6,6 +6,7 @@ import { useCaseStore } from '../store/caseStore';
 beforeEach(() => {
   localStorage.clear();
   useCaseStore.getState().reset();
+  window.location.hash = '#guided';
 });
 
 describe('wizard', () => {
@@ -100,7 +101,7 @@ describe('online lookup', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.type(screen.getByLabelText(/Transcript, c\. change/), 'NM_000251.3 c.2027C>T p.Ser676Leu');
+    await user.type(screen.getByLabelText(/Transcript and c\. change, or a gene/), 'NM_000251.3 c.2027C>T p.Ser676Leu');
     await user.click(screen.getByRole('button', { name: 'Look up' }));
     expect(await screen.findByText(/suggestions? waiting/)).toBeInTheDocument();
     expect(screen.getByText('Ensembl VEP: ok')).toBeInTheDocument();
@@ -126,8 +127,8 @@ describe('online lookup', () => {
   it('shows the error when the input cannot be read', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.type(screen.getByLabelText(/Transcript, c\. change/), 'MSH2 S676L');
+    await user.type(screen.getByLabelText(/Transcript and c\. change, or a gene/), 'not a variant at all');
     await user.click(screen.getByRole('button', { name: 'Look up' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/No RefSeq transcript/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Enter a transcript with c\. change/);
   });
 });

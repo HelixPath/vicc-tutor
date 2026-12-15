@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { parseQuery } from '../lookup/parse';
 import { useCaseStore } from '../store/caseStore';
 import type { Coords, SourceStatus } from '../lookup/types';
 
@@ -9,12 +10,32 @@ const STATUS_STYLE: Record<SourceStatus, string> = {
   skipped: 'bg-slate-100 text-slate-600',
 };
 
+/** "MSH2", "BRAF V600E", "BRAF p.Val600Glu" → gene and p. change. Formats only. */
+export function parseGeneOnly(input: string): { gene: string; pDot: string } | null {
+  const m = /^\s*([A-Za-z][A-Za-z0-9-]{1,14})(?:\s+(?:p\.)?\(?((?:[A-Z][a-z]{2}|[A-Z])\d+(?:[A-Z][a-z]{2}|[A-Z*=]))\)?)?\s*$/.exec(input);
+  if (!m || /^NM_/i.test(m[1]!)) return null;
+  return { gene: m[1]!.toUpperCase(), pDot: m[2] ? `p.${m[2]}` : '' };
+}
+
 const fmt = (c: Coords | null) => (c ? `chr${c.chrom}:${c.pos} ${c.ref}>${c.alt}` : 'not resolved');
 
 export function LookupBar() {
   const lookup = useCaseStore((s) => s.lookup);
   const run = useCaseStore((s) => s.runLookup);
+  const setGeneOnly = useCaseStore((s) => s.setGeneOnly);
   const [text, setText] = useState(lookup.query);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const submit = () => {
+    setLocalError(null);
+    if (parseQuery(text).ok) {
+      void run(text);
+      return;
+    }
+    const g = parseGeneOnly(text);
+    if (g) setGeneOnly(g.gene, g.pDot);
+    else setLocalError('Enter a transcript with c. change (NM_000251.3 c.2027C>T), a gene (MSH2), or a gene and change (BRAF V600E).');
+  };
   const id = useId();
   const running = lookup.status === 'running';
   const pending = lookup.suggestions.filter((s) => s.status === 'pending').length;
@@ -22,24 +43,24 @@ export function LookupBar() {
   return (
     <section className="rounded-lg border border-slate-300 bg-white p-4" aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`} className="text-lg font-semibold">
-        Look up a variant online
+        Variant or gene
       </h2>
       <form
         className="mt-2 flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!running) void run(text);
+          if (!running) submit();
         }}
       >
         <div className="min-w-64 flex-1">
           <label htmlFor={id} className="block text-sm font-medium">
-            Transcript, c. change and (optional) p. change
+            Transcript and c. change, or a gene symbol
           </label>
           <input
             id={id}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="NM_000251.3 c.2027C>T p.Ser676Leu"
+            placeholder="NM_000251.3 c.2027C>T p.Ser676Leu  ·  MSH2  ·  BRAF V600E"
             className="mt-1 block w-full rounded border border-slate-400 px-3 py-2 font-mono text-base focus-visible:outline-2 focus-visible:outline-blue-700"
           />
         </div>
@@ -52,11 +73,17 @@ export function LookupBar() {
         </button>
       </form>
       <p className="mt-1 text-xs text-slate-600">
-        Fills in gene, HGVS and position (replacing what is there). Other data appear as suggestions in each step: nothing is
+        A transcript + c. change is looked up online (Ensembl and others) to fill in gene, HGVS and position, so links open the
+        variant itself. A gene alone opens gene pages. Data found online appear as suggestions in the guided steps: nothing is
         scored until you accept it.
       </p>
 
       <div aria-live="polite">
+        {localError && (
+          <p className="mt-2 rounded bg-red-50 p-2 text-sm font-medium text-red-800" role="alert">
+            {localError}
+          </p>
+        )}
         {running && <p className="mt-2 text-sm">Asking Ensembl, gnomAD, ClinVar, UniProt and others… this can take up to a minute.</p>}
         {lookup.status === 'done' && lookup.error && (
           <p className="mt-2 rounded bg-red-50 p-2 text-sm font-medium text-red-800" role="alert">

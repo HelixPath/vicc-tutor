@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { emptyCase } from '../engine/emptyCase';
 import { evaluate } from '../engine/evaluate';
-import type { CaseEvidence, EvaluationResult, GenomeBuild } from '../engine/types';
+import type { CaseEvidence, CriterionCode, EvaluationResult, GenomeBuild } from '../engine/types';
 import { applyIdentity, applySuggestion, fillCoords } from '../lookup/apply';
 import { runLookup } from '../lookup/runLookup';
 import type { FetchLike, LookupOutcome } from '../lookup/types';
@@ -47,6 +47,12 @@ interface CaseState {
   dismissSuggestion: (id: string) => void;
   /** Change genome build; refills coordinates from the lookup when one was done. */
   setBuild: (build: GenomeBuild) => void;
+  /** Gene (and optional p. change) typed without a transcript: no lookup, gene-level links. */
+  setGeneOnly: (gene: string, pDot: string) => void;
+  /** Criteria clicked in the score calculator. */
+  calcSelected: CriterionCode[];
+  toggleCriterion: (code: CriterionCode) => void;
+  setCalcSelected: (codes: CriterionCode[]) => void;
 }
 
 // M2: a single working case, autosaved to localStorage. M4 replaces this with a case list.
@@ -57,6 +63,7 @@ export const useCaseStore = create<CaseState>()(
       evidence: emptyCase(),
       stepIndex: 0,
       lookup: emptyLookup(),
+      calcSelected: [],
       setLabel: (label) => set({ label }),
       setStep: (stepIndex) => set({ stepIndex }),
       update: (mutate) =>
@@ -65,7 +72,7 @@ export const useCaseStore = create<CaseState>()(
           mutate(draft);
           return { evidence: draft };
         }),
-      reset: () => set({ evidence: emptyCase(), stepIndex: 0, label: 'Untitled teaching case', lookup: emptyLookup() }),
+      reset: () => set({ evidence: emptyCase(), stepIndex: 0, label: 'Untitled teaching case', lookup: emptyLookup(), calcSelected: [] }),
       runLookup: async (query, f) => {
         set({ lookup: { ...emptyLookup(), query, status: 'running', fetchedOn: localDate() } });
         const outcome = await runLookup(query, f);
@@ -93,6 +100,15 @@ export const useCaseStore = create<CaseState>()(
         set((s) => ({
           lookup: { ...s.lookup, suggestions: s.lookup.suggestions.map((x) => (x.id === id ? { ...x, status: 'dismissed' as const } : x)) },
         })),
+      setGeneOnly: (gene, pDot) =>
+        set((s) => {
+          const evidence = structuredClone(s.evidence);
+          Object.assign(evidence.variant, { gene: gene.toUpperCase(), pDot, transcript: '', cDot: '', chrom: '', pos: null, ref: '', alt: '' });
+          return { evidence, lookup: { ...emptyLookup(), query: `${gene} ${pDot}`.trim() } };
+        }),
+      toggleCriterion: (code) =>
+        set((s) => ({ calcSelected: s.calcSelected.includes(code) ? s.calcSelected.filter((c) => c !== code) : [...s.calcSelected, code] })),
+      setCalcSelected: (calcSelected) => set({ calcSelected }),
       setBuild: (build) =>
         set((s) => {
           const evidence = structuredClone(s.evidence);

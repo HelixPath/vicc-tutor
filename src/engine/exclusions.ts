@@ -116,3 +116,11 @@ export const RESOLUTION_ORDER: readonly CriterionCode[] = [
   'SBP1',
   'SBP2',
 ];
+
+/** Criteria that describe opposite findings from the same evidence. In the guided steps they can
+ *  never both be met (one input decides both); the calculator flags them if both are clicked. */
+export const CONFLICTING_PAIRS: readonly { a: CriterionCode; b: CriterionCode; text: string; derived: boolean }[] = [
+  // derived rule, confirm with clinical review
+  { a: 'OP1', b: 'SBP1', text: 'Computational evidence cannot be all damaging (OP1) and all benign (SBP1) at once.', derived: true },
+  { a: 'OS2', b: 'SBS2', text: 'Functional studies cannot show a damaging effect (OS2) and no damaging effect (SBS2) at once.', derived: true },
+];

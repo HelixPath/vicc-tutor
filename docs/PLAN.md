@@ -50,6 +50,16 @@ Genet Med 2022). Teaching tool only — not for clinical sign-out.
 - Deep links: GeneBe, SpliceAI Lookup, UCSC, ClinVar, ClinGen, UniProt confirmed. gnomAD and OncoKB
   are JavaScript apps, so their variant routes need a check in a real browser (TODO in links.ts).
 
+## Interface (changed 2026-12-15 at the user's request)
+Three tabs (URL hash #links, #calculator, #guided):
+- **Variant & links** (start page): one box takes `NM_… c.…` (looked up online), a gene (`MSH2`) or a gene and
+  change (`BRAF V600E`). Every source opens as a card on that variant or gene; a badge says whether it opens
+  the variant, the gene, or only the home page. CIViC ids come from the CIViC API.
+- **Score calculator**: click criteria; the same exclusion rules (exclusions.ts) and class bands decide the
+  total. Excluded criteria stay selected with the reason shown; contradicting pairs (OP1/SBP1, OS2/SBS2 —
+  `CONFLICTING_PAIRS`, derived) are flagged. "Copy from guided steps" loads the criteria met there.
+- **Guided steps**: the original 9-step wizard.
+
 ## Online lookup (added 2026-12-14)
 Paste e.g. `NM_000251.3 c.2027C>T p.Ser676Leu` in "Look up a variant online" (`src/lookup/`).
 - **Ensembl VEP** resolves the HGVS: gene, p. notation, consequence, GRCh38 and GRCh37 positions. Alleles
