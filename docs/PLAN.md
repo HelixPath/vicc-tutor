@@ -58,7 +58,14 @@ its tests are kept but no screen uses it now; the calculator uses its `resolveEx
   change (`BRAF V600E`). Every source opens as a card on that variant or gene; a badge says whether it opens
   the variant, the gene, or only the home page. What the lookup finds is listed under the links as facts,
   grouped by source; nothing is scored automatically.
-- **Score calculator**: click criteria. Beside the score, "How this score was calculated" explains it:
+- **Score calculator**: after a lookup, criteria the SOP's own definitions settle from the data are decided
+  automatically (`engine/autoCriteria.ts`, wording in `content/autoText.ts`) and pre-selected:
+  OVS1/OM2/SBP2 ruled out by variant type (VEP); OM2 met for in-frame indel in oncogene/TSG or stop-loss in
+  TSG (gene role from OncoKB's public cancer gene list); OP4 met when absent from gnomAD; SBS1/SBVS1 from the
+  highest population MAF (> 1 % / > 5 %); OS3/OM3/OP3 from cancerhotspots.org counts. Everything else
+  (bona fide TSG, prior classification, functional studies, critical domain, computational verdict,
+  "extremely rare", single-cause gene) is the user's judgement; those cards show the facts found and links
+  to check. The user can change any choice ("Changed by you", "Reset to online data"). Then click criteria. Beside the score, "How this score was calculated" explains it:
   1. criteria selected; 2. overlap check strongest-first (RESOLUTION_ORDER), each criterion counted or not
   counted with the rule, its SOP source and rationale (derived rules labelled); 3. the sum written out
   (oncogenic, benign, total); 4. the class band the total falls in; 5. points needed to reach the
@@ -87,6 +94,9 @@ Paste e.g. `NM_000251.3 c.2027C>T p.Ser676Leu` in "Look up a variant online" (`s
     added), including "remaining", ASJ, FIN and MID. Should it instead follow gnomAD's grpmax, which leaves
     some groups out?
 17. **VEP consequence → variant type** mapping (e.g. `splice_donor_region_variant` → "other").
+19. **Gene role source** — OncoKB's cancer gene list "geneType" decides OM2 automatically. OK as the source?
+20. **OP1/SBP1 thresholds** — to decide these automatically, the SOP would need cut-offs per tool (REVEL,
+    AlphaMissense, CADD, SpliceAI). None are given, so they stay manual.
 18. **ClinVar germline P/LP box** — ticked on accept for Pathogenic, Likely pathogenic, Pathogenic/Likely
     pathogenic only.
 

@@ -94,8 +94,8 @@ export function App() {
       </header>
 
       <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-4">
-        {tab === 'links' && <LinksPage />}
-        {tab === 'calculator' && <CalculatorPage />}
+        {tab === 'links' && <LinksPage onCalculator={() => go('calculator')} />}
+        {tab === 'calculator' && <CalculatorPage onLinks={() => go('links')} />}
       </main>
 
       <footer className="sticky bottom-0 border-t border-slate-300 bg-white px-4 py-2 text-center text-sm text-slate-800">

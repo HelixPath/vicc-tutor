@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { emptyCase } from '../engine/emptyCase';
 import type { CaseEvidence, CriterionCode, GenomeBuild } from '../engine/types';
-import { applyIdentity, fillCoords } from '../lookup/apply';
+import { autoCriteria, type AutoDecision } from '../engine/autoCriteria';
+import { applyIdentity, autoFactsFrom, fillCoords } from '../lookup/apply';
 import { runLookup } from '../lookup/runLookup';
 import type { FetchLike, LookupOutcome } from '../lookup/types';
 
@@ -30,6 +31,9 @@ export function localDate(d = new Date()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+const autoMet = (auto: Partial<Record<CriterionCode, AutoDecision>>): CriterionCode[] =>
+  (Object.keys(auto) as CriterionCode[]).filter((c) => auto[c]!.met);
+
 interface CaseState {
   label: string;
   evidence: CaseEvidence;
@@ -45,6 +49,10 @@ interface CaseState {
   setGeneOnly: (gene: string, pDot: string) => void;
   /** Criteria clicked in the score calculator. */
   calcSelected: CriterionCode[];
+  /** Criteria decided from the online lookup (the user can still change the selection). */
+  calcAuto: Partial<Record<CriterionCode, AutoDecision>>;
+  /** Selection back to what the online data decided. */
+  resetToAuto: () => void;
   toggleCriterion: (code: CriterionCode) => void;
   setCalcSelected: (codes: CriterionCode[]) => void;
 }
@@ -57,6 +65,7 @@ export const useCaseStore = create<CaseState>()(
       evidence: emptyCase(),
       lookup: emptyLookup(),
       calcSelected: [],
+      calcAuto: {},
       setLabel: (label) => set({ label }),
       update: (mutate) =>
         set((s) => {
@@ -64,7 +73,7 @@ export const useCaseStore = create<CaseState>()(
           mutate(draft);
           return { evidence: draft };
         }),
-      reset: () => set({ evidence: emptyCase(), label: 'Untitled teaching case', lookup: emptyLookup(), calcSelected: [] }),
+      reset: () => set({ evidence: emptyCase(), label: 'Untitled teaching case', lookup: emptyLookup(), calcSelected: [], calcAuto: {} }),
       runLookup: async (query, f) => {
         set({ lookup: { ...emptyLookup(), query, status: 'running', fetchedOn: localDate() } });
         const outcome = await runLookup(query, f);
@@ -76,18 +85,20 @@ export const useCaseStore = create<CaseState>()(
             const typed = /\bp\.\S+/.exec(query)?.[0] ?? '';
             applyIdentity(evidence, outcome.identity, typed);
           }
-          return { evidence, lookup: { ...s.lookup, ...outcome, status: 'done' } };
+          const calcAuto = outcome.identity ? autoCriteria(autoFactsFrom(outcome)) : {};
+          return { evidence, lookup: { ...s.lookup, ...outcome, status: 'done' }, calcAuto, calcSelected: autoMet(calcAuto) };
         });
       },
       setGeneOnly: (gene, pDot) =>
         set((s) => {
           const evidence = structuredClone(s.evidence);
           Object.assign(evidence.variant, { gene: gene.toUpperCase(), pDot, transcript: '', cDot: '', chrom: '', pos: null, ref: '', alt: '' });
-          return { evidence, lookup: { ...emptyLookup(), query: `${gene} ${pDot}`.trim() } };
+          return { evidence, lookup: { ...emptyLookup(), query: `${gene} ${pDot}`.trim() }, calcAuto: {}, calcSelected: [] };
         }),
       toggleCriterion: (code) =>
         set((s) => ({ calcSelected: s.calcSelected.includes(code) ? s.calcSelected.filter((c) => c !== code) : [...s.calcSelected, code] })),
       setCalcSelected: (calcSelected) => set({ calcSelected }),
+      resetToAuto: () => set((s) => ({ calcSelected: autoMet(s.calcAuto) })),
       setBuild: (build) =>
         set((s) => {
           const evidence = structuredClone(s.evidence);

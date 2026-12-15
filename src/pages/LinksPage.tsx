@@ -5,6 +5,8 @@ import { LINK_GROUPS } from '../content/linkGroups';
 import { RESOURCES } from '../content/resources';
 import { buildLink, shortProtein, type LinkLevel } from '../engine/links';
 import { fetchCivicIds, type CivicIds } from '../lookup/civic';
+import { calculate } from '../engine/calculator';
+import { formatPoints } from '../engine/format';
 import { useCaseStore } from '../store/caseStore';
 
 const LEVEL: Record<LinkLevel, { label: string; cls: string }> = {
@@ -13,10 +15,13 @@ const LEVEL: Record<LinkLevel, { label: string; cls: string }> = {
   home: { label: 'Home page: search there', cls: 'bg-slate-200 text-slate-800' },
 };
 
-export function LinksPage() {
+export function LinksPage({ onCalculator }: { onCalculator: () => void }) {
   const variant = useCaseStore((s) => s.evidence.variant);
   const uniprotAccession = useCaseStore((s) => s.evidence.domain.uniprotAccession);
   const [civic, setCivic] = useState<CivicIds>({});
+  const calcSelected = useCaseStore((s) => s.calcSelected);
+  const autoCount = useCaseStore((s) => Object.keys(s.calcAuto).length);
+  const score = calculate(calcSelected);
   const gene = variant.gene.trim().toUpperCase();
   const change = shortProtein(variant.pDot)?.short ?? null;
 
@@ -43,6 +48,14 @@ export function LinksPage() {
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-2xl font-semibold">Sources for {title}</h2>
+            <button
+              type="button"
+              onClick={onCalculator}
+              className="rounded bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              Score: {formatPoints(score.total)} ({score.band.className})
+              {autoCount > 0 ? ` · ${autoCount} criteria decided automatically` : ''} · open calculator →
+            </button>
           </div>
           {LINK_GROUPS.map((g) => (
             <section key={g.title} aria-labelledby={`grp-${g.title}`}>

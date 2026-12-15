@@ -14,6 +14,7 @@ import { CLASS_BANDS } from './classify';
 import { CRITERIA_BY_CODE } from './criteria';
 import { RESOLUTION_ORDER } from './exclusions';
 import { formatBand, formatPoints } from './format';
+import type { AutoDecision } from './autoCriteria';
 import type { CriterionCode } from './types';
 
 export interface ExplanationStep {
@@ -23,7 +24,10 @@ export interface ExplanationStep {
 
 const sumTerms = (pts: number[]) => (pts.length ? pts.map(formatPoints).join(' ') : '0');
 
-export function explain(selected: Iterable<CriterionCode>): { result: CalculatorResult; steps: ExplanationStep[] } {
+export function explain(
+  selected: Iterable<CriterionCode>,
+  auto: Partial<Record<CriterionCode, AutoDecision>> = {},
+): { result: CalculatorResult; steps: ExplanationStep[] } {
   const set = new Set(selected);
   const result = calculate(set);
   const ordered = RESOLUTION_ORDER.filter((c) => set.has(c));
@@ -35,7 +39,9 @@ export function explain(selected: Iterable<CriterionCode>): { result: Calculator
     lines: ordered.length
       ? ordered.map((code) => {
           const c = CRITERIA_BY_CODE[code];
-          return { text: fill(T.step1Line, { code, strength: c.strength, points: formatPoints(c.points), text: c.text }) };
+          const a = auto[code];
+          const why = a?.met ? fill(T.autoTag, { reason: a.reason }) : T.userTag;
+          return { text: `${fill(T.step1Line, { code, strength: c.strength, points: formatPoints(c.points), text: c.text })} ${why}` };
         })
       : [{ text: T.step1None }],
   });

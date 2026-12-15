@@ -87,5 +87,6 @@ export const msh2Routes = (): Route[] => [
   ],
   [/cancerhotspots/, () => Response.json([{ residue: 'E580', tumorCount: 6, variantAminoAcid: { '*': 6 } }])],
   [/civicdb/, () => Response.json({ data: { gene: { variants: { nodes: [] } } } })],
+  [/oncokb\.org\/api/, () => Response.json([{ hugoSymbol: 'MSH2', geneType: 'TSG', grch38RefSeq: 'NM_000251.3' }])],
   [/mavedb/, () => Response.json({ scoreSets: [{ urn: 'urn:mavedb:00000050-a-1', title: 'MSH2 LOF scores (HAP1)', targetGenes: [{ name: 'MSH2' }] }] })],
 ];

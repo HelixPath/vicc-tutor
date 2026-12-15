@@ -2,7 +2,7 @@
 // (gene, transcript, HGVS, coordinates) are filled in, everything else becomes a suggestion the
 // resident must accept.
 
-import type { GenomeBuild, SopStep, ToolName, VariantType } from '../engine/types';
+import type { GeneRole, GenomeBuild, SopStep, ToolName, VariantType } from '../engine/types';
 
 export type SourceName =
   | 'Ensembl VEP'
@@ -14,7 +14,8 @@ export type SourceName =
   | 'UniProt'
   | 'cancerhotspots.org'
   | 'CIViC'
-  | 'MaveDB';
+  | 'MaveDB'
+  | 'OncoKB gene list';
 
 export type SourceStatus = 'ok' | 'not found' | 'failed' | 'skipped';
 
@@ -43,7 +44,8 @@ export type SuggestionTarget =
   | { kind: 'clinvar'; germlinePathogenic: boolean; note: string }
   | { kind: 'hotspotCounts'; atResidue: number; exact: number }
   | { kind: 'uniprotAccession'; accession: string }
-  | { kind: 'domainDescription'; text: string };
+  | { kind: 'domainDescription'; text: string }
+  | { kind: 'geneRole'; role: GeneRole; oncokbType: string };
 
 export interface Suggestion {
   id: string;

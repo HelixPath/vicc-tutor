@@ -98,7 +98,25 @@ describe('online lookup on the links page', () => {
     const found = screen.getByRole('region', { name: /Found online/ });
     expect(within(found).getByText(/not in gnomAD v4/)).toBeInTheDocument();
     expect(within(found).getByText(/VCV000433893/)).toBeInTheDocument();
-    expect(useCaseStore.getState().calcSelected).toEqual([]);
+    // Criteria the SOP settles from the data are pre-selected; the rest is left to the user.
+    expect(useCaseStore.getState().calcSelected).toEqual(['OP4']);
+    expect(screen.getByRole('button', { name: /Score: \+1 \(VUS\).*criteria decided automatically/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /open calculator/ }));
+    expect(screen.getByRole('button', { name: /^OP4/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByText('Automatic: applies').length).toBe(1);
+    expect(screen.getAllByText('Automatic: does not apply').length).toBe(5);
+    expect(screen.getByText(/Not found in gnomAD v4 \(gnomad_r4\)\./, { selector: 'p' })).toBeInTheDocument();
+    const score = screen.getByRole('complementary', { name: 'Calculated score' });
+    expect(within(score).getByText(/OP4 .*\[Automatic: Not found in gnomAD/)).toBeInTheDocument();
+    // Judgement criteria show the relevant facts and where to check.
+    expect(screen.getAllByText('Your judgement').length).toBeGreaterThan(5);
+    expect(screen.getAllByText(/REVEL score:/).length).toBe(2); // shown with OP1 and SBP1
+    expect(screen.queryByText(/Gene role:/)).toBeNull(); // OVS1 and OM2 are already decided for a missense
+    // Changing an automatic choice is marked.
+    await user.click(screen.getByRole('button', { name: /^OP4/ }));
+    expect(screen.getByText('Changed by you.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset to online data' }));
+    expect(screen.getByRole('button', { name: /^OP4/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('shows an error for input it cannot read', async () => {

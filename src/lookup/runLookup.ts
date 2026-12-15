@@ -28,6 +28,7 @@ import {
   type VepTranscript,
 } from './interpret';
 import { parseProteinSubstitution, parseQuery, proteinPosition, type ParsedQuery, type ProteinSubstitution } from './parse';
+import type { GeneRole } from '../engine/types';
 import type { Coords, FetchLike, LookupNote, LookupOutcome, SourceName, SourceStatus, Suggestion, VariantIdentity } from './types';
 
 export const API = {
@@ -40,6 +41,7 @@ export const API = {
   hotspots: 'https://www.cancerhotspots.org/api/hotspots/single/byGene',
   civic: 'https://civicdb.org/api/graphql',
   mavedb: 'https://api.mavedb.org/api/v1/score-sets/search',
+  oncokbGenes: 'https://www.oncokb.org/api/v1/utils/cancerGeneList',
 };
 
 const TIMEOUT_MS = 45_000;
@@ -174,6 +176,7 @@ export async function runLookup(input: string, f: FetchLike = fetch): Promise<Lo
     ['cancerhotspots.org', () => hotspots(f, identity.gene, sub, out)],
     ['CIViC', () => civic(f, identity.gene, sub, out)],
     ['MaveDB', () => mavedb(f, identity.gene, out)],
+    ['OncoKB gene list', () => oncokbGeneRole(f, identity.gene, q.transcript, out)],
   ];
   const results = await Promise.allSettled(tasks.map(([, run]) => run()));
   results.forEach((r, i) => {
@@ -535,5 +538,46 @@ async function mavedb(f: FetchLike, gene: string, out: LookupOutcome): Promise<S
     });
   }
   if (sets.length > 5) note(out, { step: '6.7', source: 'MaveDB', tone: 'info', text: `…and ${sets.length - 5} more score sets for ${gene}.` });
+  return 'ok';
+}
+
+// TODO(clinical-review): gene role taken from OncoKB's public cancer gene list ("geneType").
+// ONCOGENE → oncogene, TSG → TSG, ONCOGENE_AND_TSG → both; anything else → unknown.
+const ONCOKB_ROLE: Record<string, GeneRole> = { ONCOGENE: 'oncogene', TSG: 'TSG', ONCOGENE_AND_TSG: 'both' };
+
+async function oncokbGeneRole(f: FetchLike, gene: string, transcript: string, out: LookupOutcome): Promise<SourceStatus> {
+  if (!gene) return 'skipped';
+  const list = (await getJson(f, API.oncokbGenes)) as { hugoSymbol: string; geneType?: string; grch38RefSeq?: string }[];
+  const hit = list.find((g) => g.hugoSymbol.toUpperCase() === gene);
+  const url = `https://www.oncokb.org/gene/${encodeURIComponent(gene)}`;
+  if (!hit) {
+    note(out, { step: '6.2', source: 'OncoKB gene list', tone: 'info', url, text: `${gene} is not in OncoKB's cancer gene list, so its role (oncogene / tumour suppressor) is unknown.` });
+    out.suggestions.push(
+      suggestion({ step: '6.2', field: 'Gene role', value: 'unknown', detail: 'Not in the OncoKB cancer gene list.', source: 'OncoKB gene list', url, target: { kind: 'geneRole', role: 'unknown', oncokbType: 'not listed' } }),
+    );
+    return 'not found';
+  }
+  const type = hit.geneType ?? 'unknown';
+  const role = ONCOKB_ROLE[type] ?? 'unknown';
+  out.suggestions.push(
+    suggestion({
+      step: '6.2',
+      field: 'Gene role',
+      value: role,
+      detail: `OncoKB gene type: ${type.replace(/_/g, ' ').toLowerCase()}.`,
+      source: 'OncoKB gene list',
+      url,
+      target: { kind: 'geneRole', role, oncokbType: type },
+    }),
+  );
+  if (hit.grch38RefSeq && hit.grch38RefSeq.split('.')[0] !== transcript.split('.')[0]) {
+    note(out, {
+      step: '6.2',
+      source: 'OncoKB gene list',
+      tone: 'caution',
+      url,
+      text: `OncoKB uses ${hit.grch38RefSeq} for ${gene}, not ${transcript}. Residue numbers on other sites may refer to that transcript.`,
+    });
+  }
   return 'ok';
 }
