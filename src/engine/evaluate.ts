@@ -479,7 +479,7 @@ export function evaluate(e: CaseEvidence): EvaluationResult {
       points: formatPoints(c.points),
       by,
       source: rule.source,
-      ruleText: rule.ruleText,
+      ruleText: rule.ruleText.replace(/\.$/, ''),
       rationale: rule.rationale,
     });
     return { code, points: c.points, reason, excludedBy: by, rule };

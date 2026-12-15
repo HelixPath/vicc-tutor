@@ -92,7 +92,7 @@ export const T = {
   },
 
   excluded:
-    '{code} ({points}) was met but not counted because {by} already applies ({source}: {ruleText}) {rationale}',
+    '{code} ({points}) was met but not counted because {by} already applies ({source}: {ruleText}). {rationale}',
 
   trace: {
     scopeOk: 'Scope check: variant type "{type}" is within the scope of this SOP, so scoring proceeds.',
@@ -123,6 +123,11 @@ export const T = {
       'Tumours with the exact change ({exact}) exceed tumours with a change at the residue ({residue}). Check the hotspot counts.',
     tsgRoleConflict: 'Gene is recorded as a bona fide TSG, but its role is set to oncogene. Check the gene role.',
     gnomadConflict: 'gnomAD status is "absent" but a MAF of {maf} is entered. Check the population data.',
+  },
+
+  summary: {
+    line: 'Total {total} → {label} (band {band}).',
+    blocked: 'Not scored: the variant type is outside the scope of this SOP (see SOP section 2).',
   },
 
   /** Labels used in missing-documentation warnings and evidence references. */

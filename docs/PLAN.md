@@ -37,6 +37,13 @@ Genet Med 2022). Teaching tool only — not for clinical sign-out.
 - `links.ts` — pure URL builders (patterns verified in M2; unverifiable ones fall back to home/search).
 - Wording of reasons/trace lives in `content/templates.ts` (editable by a pathologist).
 
+## Status
+- M1 done 2026-12-14.
+- M2 done 2026-12-14 (wizard, chips, links, live score; basic results view on 6.9 — the full
+  explanation panel is M3). The current case autosaves to localStorage already; the case list is M4.
+- Deep links: GeneBe, SpliceAI Lookup, UCSC, ClinVar, ClinGen, UniProt confirmed. gnomAD and OncoKB
+  are JavaScript apps, so their variant routes need a check in a real browser (TODO in links.ts).
+
 ## Assumptions made for M1 (all marked `TODO(clinical-review)` in code)
 Where the brief is silent I chose the most literal reading and flagged it; nothing here adds a new
 clinical rule.
