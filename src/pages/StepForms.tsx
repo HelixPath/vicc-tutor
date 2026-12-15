@@ -88,6 +88,7 @@ export function Step62({ e }: Props) {
   const update = useUpdate();
   const v = e.variant;
   const set = (patch: Partial<typeof v>) => update((d) => Object.assign(d.variant, patch));
+  const setBuild = useCaseStore((s) => s.setBuild);
   const isNull = v.variantType !== null && (NULL_VARIANT_TYPES as readonly string[]).includes(v.variantType);
   const chromErr = v.chrom && !isValidChrom(v.chrom) ? 'Use 1–22, X, Y or MT (with or without "chr").' : null;
   const refErr = v.ref && !isValidAllele(v.ref) ? 'Use A, C, G, T or N.' : null;
@@ -98,7 +99,7 @@ export function Step62({ e }: Props) {
     <>
       <Section title="Genomic position">
         <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField<GenomeBuild> label="Genome build" value={v.genomeBuild} options={opts<GenomeBuild>(['GRCh37', 'GRCh38'])} onChange={(b) => set({ genomeBuild: b ?? 'GRCh38' })} />
+          <SelectField<GenomeBuild> label="Genome build" value={v.genomeBuild} options={opts<GenomeBuild>(['GRCh37', 'GRCh38'])} onChange={(b) => setBuild(b ?? 'GRCh38')} />
           <TextField label="Chromosome" value={v.chrom} onChange={(chrom) => set({ chrom })} error={chromErr} placeholder="e.g. 2" />
           <NumberField label="Position" integer min={1} value={v.pos} onChange={(pos) => set({ pos })} />
           <div className="grid grid-cols-2 gap-4">

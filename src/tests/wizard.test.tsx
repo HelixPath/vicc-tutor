@@ -90,3 +90,44 @@ describe('wizard', () => {
     expect(screen.getByText('Total +4 → Variant of uncertain significance (VUS) (band 0 to 5).')).toBeInTheDocument();
   });
 });
+
+describe('online lookup', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('fills the variant, shows suggestions per step, and applies one only when accepted', async () => {
+    const { mockFetch, msh2Routes } = await import('./fixtures/lookupMocks');
+    vi.stubGlobal('fetch', mockFetch(msh2Routes()));
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByLabelText(/Transcript, c\. change/), 'NM_000251.3 c.2027C>T p.Ser676Leu');
+    await user.click(screen.getByRole('button', { name: 'Look up' }));
+    expect(await screen.findByText(/suggestions? waiting/)).toBeInTheDocument();
+    expect(screen.getByText('Ensembl VEP: ok')).toBeInTheDocument();
+
+    const ev = useCaseStore.getState().evidence;
+    expect(ev.variant).toMatchObject({ gene: 'MSH2', chrom: '2', pos: 47476388, ref: 'C', alt: 'T', pDot: 'p.Ser676Leu' });
+    expect(ev.population.gnomadStatus).toBeNull();
+
+    const nav = screen.getByRole('navigation', { name: 'SOP steps' });
+    await user.click(within(nav).getByRole('button', { name: /6\.3/ }));
+    const found = screen.getByRole('region', { name: 'Found online' });
+    expect(within(found).getByText(/not in gnomAD v4/)).toBeInTheDocument();
+    await user.click(within(found).getByRole('button', { name: /Accept gnomAD status/ }));
+    expect(within(found).getByText(/Accepted/)).toBeInTheDocument();
+    expect(useCaseStore.getState().evidence.population).toMatchObject({ gnomadStatus: 'absent', gnomadVersion: 'v4 (gnomad_r4)' });
+
+    // Switching build refills GRCh37 coordinates from the lookup.
+    await user.click(within(nav).getByRole('button', { name: /6\.2/ }));
+    await user.selectOptions(screen.getByLabelText('Genome build'), 'GRCh37');
+    expect(useCaseStore.getState().evidence.variant.pos).toBe(47703527);
+  });
+
+  it('shows the error when the input cannot be read', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText(/Transcript, c\. change/), 'MSH2 S676L');
+    await user.click(screen.getByRole('button', { name: 'Look up' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No RefSeq transcript/);
+  });
+});

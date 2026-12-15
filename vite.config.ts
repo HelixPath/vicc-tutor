@@ -11,9 +11,11 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/tests/setup.ts'],
+    // Live API checks only run with `npm run test:live`.
+    exclude: ['**/*.live.test.ts', '**/node_modules/**'],
     coverage: {
       provider: 'v8',
-      include: ['src/engine/**/*.ts'],
+      include: ['src/engine/**/*.ts', 'src/lookup/**/*.ts'],
       thresholds: { lines: 90, statements: 90, functions: 90, branches: 90 },
     },
   },

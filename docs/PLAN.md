@@ -6,8 +6,13 @@ Genet Med 2022). Teaching tool only — not for clinical sign-out.
 
 ## Constraints (summary)
 - Vite + React + TypeScript (strict) + Tailwind + Zustand + Vitest/RTL. Static `dist/`.
-- No backend, accounts, API calls or data fetching. Deep links open in a new tab only.
-- No patient identifier fields. localStorage + JSON import/export only. Offline after first load.
+- No backend or accounts. ~~No API calls or data fetching~~ — **changed 2026-12-14 at the user's request:** an
+  online lookup (see below) calls public APIs from the browser. Deep links still open in a new tab.
+- No patient identifier fields. localStorage + JSON import/export only. Works offline after first load, except
+  the online lookup.
+- Hosted on GitHub Pages: https://helixpath.github.io/vicc-tutor/ (repo HelixPath/vicc-tutor, public). The site is
+  served from the `gh-pages` branch, which holds only the built `dist/`. Publish with `npm run deploy` (tests,
+  build, push `dist/` to gh-pages).
 - All clinical content (criteria, points, exclusions, class bands, warnings config, step text,
   glossary, explanation templates) lives in data files under `src/engine/*` data modules and
   `src/content/`, separate from logic, so a pathologist can review them without reading React.
@@ -41,8 +46,34 @@ Genet Med 2022). Teaching tool only — not for clinical sign-out.
 - M1 done 2026-12-14.
 - M2 done 2026-12-14 (wizard, chips, links, live score; basic results view on 6.9 — the full
   explanation panel is M3). The current case autosaves to localStorage already; the case list is M4.
+- Online lookup added 2026-12-14 (see above); app hosted on GitHub Pages (https://helixpath.github.io/vicc-tutor/).
 - Deep links: GeneBe, SpliceAI Lookup, UCSC, ClinVar, ClinGen, UniProt confirmed. gnomAD and OncoKB
   are JavaScript apps, so their variant routes need a check in a real browser (TODO in links.ts).
+
+## Online lookup (added 2026-12-14)
+Paste e.g. `NM_000251.3 c.2027C>T p.Ser676Leu` in "Look up a variant online" (`src/lookup/`).
+- **Ensembl VEP** resolves the HGVS: gene, p. notation, consequence, GRCh38 and GRCh37 positions. Alleles
+  are turned to the + strand, checked against the reference genome, and indels are left-aligned (VCF/gnomAD
+  style). These identity fields are filled in straight away (replacing what was there).
+- Everything else is a **suggestion** shown in its step; nothing changes the case until the resident clicks
+  Accept, which records the source (with URL) and the lookup date:
+  variant type (VEP, 6.2) · gnomAD v4 highest ancestry-group AF or "absent" (6.3) · ClinVar exact-match
+  classification (6.4) · cancerhotspots.org counts (6.5) · UniProt accession + features covering the residue
+  (6.6) · REVEL (MyVariant/dbNSFP), AlphaMissense, CADD, SpliceAI scores (6.8).
+- Notes only (no values): CIViC records (6.4), MaveDB score sets (6.7), cautions (gnomAD coverage/filters,
+  numbering mismatches, typed p. differing from VEP).
+- No thresholds are applied: tool predictions, gnomAD status (except "absent"), critical domain and gene role
+  stay the resident's decisions.
+- Not fetched: OncoKB and COSMIC (licence/token), GeneBe and LitVar2 (refuse browser calls) — links only.
+- `npm run test:live` checks the real APIs still answer as expected.
+
+### New questions from the lookup (marked TODO(clinical-review))
+16. **gnomAD "highest population MAF"** — the lookup takes the highest ancestry group (exome + genome
+    added), including "remaining", ASJ, FIN and MID. Should it instead follow gnomAD's grpmax, which leaves
+    some groups out?
+17. **VEP consequence → variant type** mapping (e.g. `splice_donor_region_variant` → "other").
+18. **ClinVar germline P/LP box** — ticked on accept for Pathogenic, Likely pathogenic, Pathogenic/Likely
+    pathogenic only.
 
 ## Assumptions made for M1 (all marked `TODO(clinical-review)` in code)
 Where the brief is silent I chose the most literal reading and flagged it; nothing here adds a new

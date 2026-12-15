@@ -3,7 +3,9 @@ import { STEPS } from '../content/steps';
 import type { CaseEvidence, EvaluationResult, SopStep } from '../engine/types';
 import { useCaseStore, useEvaluation } from '../store/caseStore';
 import { CriterionChips } from '../components/CriterionChips';
+import { LookupBar } from '../components/LookupBar';
 import { ResourceLinks } from '../components/ResourceLinks';
+import { StepFindings } from '../components/StepFindings';
 import { ResultsSummary } from '../components/ResultsSummary';
 import { ScoreSidebar } from '../components/ScoreSidebar';
 import { StepNav } from '../components/StepNav';
@@ -51,6 +53,7 @@ export function WizardPage() {
 
   return (
     <div className="space-y-4">
+      <LookupBar />
       <StepNav current={index} onSelect={setStep} result={result} />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="order-2 space-y-5 lg:order-1">
@@ -71,6 +74,7 @@ export function WizardPage() {
           </section>
 
           <ResourceLinks ids={step.resources} evidence={evidence} />
+          <StepFindings step={step.id} />
           {!isLast && <CriterionChips codes={step.criteria} result={result} />}
 
           {isLast && <ResultsSummary result={result} />}
