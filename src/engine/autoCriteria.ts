@@ -14,6 +14,26 @@ export interface AutoFacts {
   /** From cancerhotspots.org when the residue is listed; null when unknown (not listed is not zero). */
   hotspot: { atResidue: number; exact: number } | null;
   geneRole: GeneRole | null;
+  /** Earlier oncogenicity classifications of this change or others at the same residue (ClinVar, CIViC). */
+  priors?: PriorClassification[];
+}
+
+export interface PriorClassification {
+  scope: 'same change' | 'same residue';
+  db: string;
+  gene: string;
+  variant: string;
+  missense: boolean;
+  classification: string;
+  status: string;
+  url?: string;
+}
+
+/** A hint shown on a criterion the user decides; never selects it. */
+export interface CriterionHint {
+  text: string;
+  source: string;
+  url?: string;
 }
 
 export interface AutoDecision {
@@ -59,7 +79,12 @@ export function autoCriteria(f: AutoFacts): Partial<Record<CriterionCode, AutoDe
       set('SBVS1', false, fill(T.gnomadAbsentNotCommon, { version: g.version, pct: p5 }), src);
     } else if (g.maxMaf !== null) {
       const maf = formatMaf(g.maxMaf);
-      set('SBVS1', g.maxMaf > MAF_THRESHOLDS.SBVS1, fill(g.maxMaf > MAF_THRESHOLDS.SBVS1 ? T.mafAbove : T.mafNotAbove, { maf, pct: p5 }), src);
+      set(
+        'SBVS1',
+        g.maxMaf > MAF_THRESHOLDS.SBVS1,
+        fill(g.maxMaf > MAF_THRESHOLDS.SBVS1 ? T.mafAbove : T.mafNotAbove, { maf, pct: p5 }),
+        src,
+      );
       set('SBS1', g.maxMaf > MAF_THRESHOLDS.SBS1, fill(g.maxMaf > MAF_THRESHOLDS.SBS1 ? T.mafAbove : T.mafNotAbove, { maf, pct: p1 }), src);
       // "Extremely rare" has no number in the SOP: only decide OP4 when the variant is clearly common.
       if (g.maxMaf > MAF_THRESHOLDS.SBS1) set('OP4', false, fill(T.mafNotRare, { maf }), src);
@@ -73,8 +98,22 @@ export function autoCriteria(f: AutoFacts): Partial<Record<CriterionCode, AutoDe
     const base = fill(T.hotspot, { residue: h.atResidue, exact: h.exact, explanation: tier.explanation });
     for (const code of ['OS3', 'OM3', 'OP3'] as const) {
       if (tier.tier === code) set(code, true, base, 'cancerhotspots.org');
-      else set(code, false, tier.tier ? fill(T.hotspotOther, { tier: tier.tier, code }) : fill(T.hotspotNone, { code }), 'cancerhotspots.org');
+      else
+        set(code, false, tier.tier ? fill(T.hotspotOther, { tier: tier.tier, code }) : fill(T.hotspotNone, { code }), 'cancerhotspots.org');
     }
+  }
+  return out;
+}
+
+/** OS1 / OM4 hints from earlier classifications. Suggestions only: the user decides (decision 2026-12-15). */
+export function suggestedCriteria(f: AutoFacts): Partial<Record<CriterionCode, CriterionHint[]>> {
+  const out: Partial<Record<CriterionCode, CriterionHint[]>> = {};
+  const add = (code: CriterionCode, h: CriterionHint) => (out[code] ??= []).push(h);
+  for (const p of f.priors ?? []) {
+    const v = { db: p.db, gene: p.gene, variant: p.variant, classification: p.classification.toLowerCase(), status: p.status };
+    if (p.scope === 'same change') add('OS1', { text: fill(T.priorSame, v), source: p.db, url: p.url });
+    // OM4 compares missense changes at one residue.
+    else if (p.missense && f.variantType === 'missense') add('OM4', { text: fill(T.priorResidue, v), source: p.db, url: p.url });
   }
   return out;
 }

@@ -5,7 +5,10 @@
 
 import { formatMaf } from '../engine/format';
 import {
+  AMINO_ACIDS,
   alphaMissense,
+  clinvarResidueMatch,
+  isOncogenicClass,
   clinvarTitleMatches,
   describeFeature,
   featuresAt,
@@ -55,12 +58,12 @@ class HttpError extends Error {
 }
 
 /** fetch with a timeout and retries on network errors, 429 and 5xx (Ensembl is often busy). */
-async function fetchRetry(f: FetchLike, url: string, init?: RequestInit): Promise<Response> {
+async function fetchRetry(f: FetchLike, url: string, init?: RequestInit, timeoutMs = TIMEOUT_MS): Promise<Response> {
   let lastErr: unknown;
   for (let attempt = 0; attempt < RETRY_DELAYS_MS.length + 1; attempt++) {
     if (attempt > 0) await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt - 1]));
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await f(url, { ...init, signal: ctrl.signal });
       if (res.status !== 429 && res.status < 500) return res;
@@ -75,8 +78,8 @@ async function fetchRetry(f: FetchLike, url: string, init?: RequestInit): Promis
 }
 
 /** JSON body; null for 404 when allowed. A 400 carries the body (VEP explains bad HGVS there). */
-async function getJson(f: FetchLike, url: string, init?: RequestInit, allow404 = false): Promise<unknown> {
-  const res = await fetchRetry(f, url, init);
+export async function getJson(f: FetchLike, url: string, init?: RequestInit, allow404 = false, timeoutMs = TIMEOUT_MS): Promise<unknown> {
+  const res = await fetchRetry(f, url, init, timeoutMs);
   if (res.ok) return res.json();
   if (allow404 && res.status === 404) return null;
   const body = await res.json().catch(() => null);
@@ -89,7 +92,7 @@ const postJson = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-const vepUrl = (base: string, hgvs: string, extra = '') =>
+export const vepUrl = (base: string, hgvs: string, extra = '') =>
   `${base}/vep/human/hgvs/${encodeURIComponent(hgvs)}?content-type=application/json&refseq=1&hgvs=1${extra}`;
 
 async function genomeSeq(f: FetchLike, base: string, chrom: string, start: number, end: number): Promise<string> {
@@ -105,7 +108,12 @@ async function coordsFrom(f: FetchLike, base: string, rec: VepRecord, build: str
   try {
     seq = await genomeSeq(f, base, rec.seq_region_name, span.start, span.end);
   } catch {
-    note(out, { step: '6.2', source: 'Ensembl VEP', tone: 'caution', text: `Could not read the ${build} reference sequence to check the position. Enter the ${build} position by hand.` });
+    note(out, {
+      step: '6.2',
+      source: 'Ensembl VEP',
+      tone: 'caution',
+      text: `Could not read the ${build} reference sequence to check the position. Enter the ${build} position by hand.`,
+    });
     return null;
   }
   const r = vcfFromVep(rec, seq);
@@ -177,6 +185,8 @@ export async function runLookup(input: string, f: FetchLike = fetch): Promise<Lo
     ['CIViC', () => civic(f, identity.gene, sub, out)],
     ['MaveDB', () => mavedb(f, identity.gene, out)],
     ['OncoKB gene list', () => oncokbGeneRole(f, identity.gene, q.transcript, out)],
+    ['ClinVar (same residue)', () => clinvarResidue(f, identity.gene, q.transcript, sub, out)],
+    ['CIViC assertions', () => civicAssertions(f, identity.gene, sub, out)],
   ];
   const results = await Promise.allSettled(tasks.map(([, run]) => run()));
   results.forEach((r, i) => {
@@ -198,7 +208,7 @@ export async function runLookup(input: string, f: FetchLike = fetch): Promise<Lo
 
 function suggestion(s: Omit<Suggestion, 'id' | 'status'>): Suggestion {
   const t = s.target;
-  const id = t.kind === 'toolScore' ? `toolScore-${t.tool}` : t.kind;
+  const id = t.kind === 'toolScore' ? `toolScore-${t.tool}` : t.kind === 'priorClassification' ? `prior-${t.ref}` : t.kind;
   return { ...s, id, status: 'pending' };
 }
 
@@ -216,7 +226,12 @@ function checkIdentity(out: LookupOutcome, q: ParsedQuery, exact: boolean, id: V
     });
   }
   if (q.gene && id.gene && q.gene !== id.gene) {
-    note(out, { step: '6.2', source: 'Ensembl VEP', tone: 'caution', text: `You typed gene ${q.gene} but VEP reports ${id.gene} for this transcript.` });
+    note(out, {
+      step: '6.2',
+      source: 'Ensembl VEP',
+      tone: 'caution',
+      text: `You typed gene ${q.gene} but VEP reports ${id.gene} for this transcript.`,
+    });
   }
   if (q.pDot && id.pDot) {
     const a = parseProteinSubstitution(q.pDot)?.short;
@@ -361,7 +376,13 @@ async function gnomad(f: FetchLike, c: Coords | null, out: LookupOutcome): Promi
     }),
   );
   if (s.filters.length > 0) {
-    note(out, { step: '6.3', source: 'gnomAD', tone: 'caution', url, text: `gnomAD flags this variant: ${s.filters.join(', ')}. Check data quality on the gnomAD page.` });
+    note(out, {
+      step: '6.3',
+      source: 'gnomAD',
+      tone: 'caution',
+      url,
+      text: `gnomAD flags this variant: ${s.filters.join(', ')}. Check data quality on the gnomAD page.`,
+    });
   }
   return 'ok';
 }
@@ -382,7 +403,13 @@ async function clinvar(f: FetchLike, q: ParsedQuery, gene: string, out: LookupOu
     match = (r?.uids ?? []).map((u) => r![u] as ClinvarSummary).find((s) => s && clinvarTitleMatches(s.title, q.transcript, q.cDot));
   }
   if (!match) {
-    note(out, { step: '6.4', source: 'ClinVar', tone: 'info', url: searchUrl, text: `No ClinVar record found for ${q.transcript}:${q.cDot}. Search ClinVar yourself to be sure.` });
+    note(out, {
+      step: '6.4',
+      source: 'ClinVar',
+      tone: 'info',
+      url: searchUrl,
+      text: `No ClinVar record found for ${q.transcript}:${q.cDot}. Search ClinVar yourself to be sure.`,
+    });
     return 'not found';
   }
   const cls = match.germline_classification?.description ?? 'no germline classification';
@@ -405,7 +432,13 @@ async function clinvar(f: FetchLike, q: ParsedQuery, gene: string, out: LookupOu
 
 const UNIPROT_FIELDS = 'accession,sequence,ft_domain,ft_region,ft_act_site,ft_binding,ft_motif,ft_zn_fing,ft_dna_bind,ft_site';
 
-async function uniprot(f: FetchLike, gene: string, sub: ProteinSubstitution | null, residue: number | null, out: LookupOutcome): Promise<SourceStatus> {
+async function uniprot(
+  f: FetchLike,
+  gene: string,
+  sub: ProteinSubstitution | null,
+  residue: number | null,
+  out: LookupOutcome,
+): Promise<SourceStatus> {
   if (!gene) return 'skipped';
   const query = `gene_exact:${gene} AND organism_id:9606 AND reviewed:true`;
   const json = (await getJson(f, `${API.uniprot}?query=${encodeURIComponent(query)}&fields=${UNIPROT_FIELDS}&format=json&size=1`)) as {
@@ -439,7 +472,13 @@ async function uniprot(f: FetchLike, gene: string, sub: ProteinSubstitution | nu
   }
   const feats = featuresAt(entry, residue);
   if (feats.length === 0) {
-    note(out, { step: '6.6', source: 'UniProt', tone: 'info', url, text: `UniProt lists no domain, region or site covering residue ${residue}.` });
+    note(out, {
+      step: '6.6',
+      source: 'UniProt',
+      tone: 'info',
+      url,
+      text: `UniProt lists no domain, region or site covering residue ${residue}.`,
+    });
     return 'ok';
   }
   const text = `Residue ${residue}: ${feats.map(describeFeature).join('; ')}`;
@@ -501,7 +540,13 @@ async function civic(f: FetchLike, gene: string, sub: ProteinSubstitution | null
   };
   const nodes = (json?.data?.gene?.variants.nodes ?? []).filter((n) => n.name === sub.short);
   if (nodes.length === 0) {
-    note(out, { step: '6.4', source: 'CIViC', tone: 'info', url: 'https://civicdb.org', text: `CIViC has no variant named ${gene} ${sub.short}.` });
+    note(out, {
+      step: '6.4',
+      source: 'CIViC',
+      tone: 'info',
+      url: 'https://civicdb.org',
+      text: `CIViC has no variant named ${gene} ${sub.short}.`,
+    });
     return 'not found';
   }
   for (const n of nodes) {
@@ -525,7 +570,13 @@ async function mavedb(f: FetchLike, gene: string, out: LookupOutcome): Promise<S
     (s) => s.targetGenes?.some((t) => (t.name ?? '').toUpperCase().includes(gene)) || s.title.toUpperCase().includes(gene),
   );
   if (sets.length === 0) {
-    note(out, { step: '6.7', source: 'MaveDB', tone: 'info', url: 'https://www.mavedb.org', text: `MaveDB has no score sets for ${gene}.` });
+    note(out, {
+      step: '6.7',
+      source: 'MaveDB',
+      tone: 'info',
+      url: 'https://www.mavedb.org',
+      text: `MaveDB has no score sets for ${gene}.`,
+    });
     return 'not found';
   }
   for (const s of sets.slice(0, 5)) {
@@ -537,7 +588,8 @@ async function mavedb(f: FetchLike, gene: string, out: LookupOutcome): Promise<S
       text: `MaveDB score set: ${s.title}. Open it to see whether residue-level data cover this change.`,
     });
   }
-  if (sets.length > 5) note(out, { step: '6.7', source: 'MaveDB', tone: 'info', text: `…and ${sets.length - 5} more score sets for ${gene}.` });
+  if (sets.length > 5)
+    note(out, { step: '6.7', source: 'MaveDB', tone: 'info', text: `…and ${sets.length - 5} more score sets for ${gene}.` });
   return 'ok';
 }
 
@@ -551,9 +603,23 @@ async function oncokbGeneRole(f: FetchLike, gene: string, transcript: string, ou
   const hit = list.find((g) => g.hugoSymbol.toUpperCase() === gene);
   const url = `https://www.oncokb.org/gene/${encodeURIComponent(gene)}`;
   if (!hit) {
-    note(out, { step: '6.2', source: 'OncoKB gene list', tone: 'info', url, text: `${gene} is not in OncoKB's cancer gene list, so its role (oncogene / tumour suppressor) is unknown.` });
+    note(out, {
+      step: '6.2',
+      source: 'OncoKB gene list',
+      tone: 'info',
+      url,
+      text: `${gene} is not in OncoKB's cancer gene list, so its role (oncogene / tumour suppressor) is unknown.`,
+    });
     out.suggestions.push(
-      suggestion({ step: '6.2', field: 'Gene role', value: 'unknown', detail: 'Not in the OncoKB cancer gene list.', source: 'OncoKB gene list', url, target: { kind: 'geneRole', role: 'unknown', oncokbType: 'not listed' } }),
+      suggestion({
+        step: '6.2',
+        field: 'Gene role',
+        value: 'unknown',
+        detail: 'Not in the OncoKB cancer gene list.',
+        source: 'OncoKB gene list',
+        url,
+        target: { kind: 'geneRole', role: 'unknown', oncokbType: 'not listed' },
+      }),
     );
     return 'not found';
   }
@@ -580,4 +646,128 @@ async function oncokbGeneRole(f: FetchLike, gene: string, transcript: string, ou
     });
   }
   return 'ok';
+}
+
+// --------------------------------------------------------------------------- prior classifications (OS1 / OM4)
+// Shown as suggestions only: the user decides whether OS1 or OM4 applies (decision 2026-12-15).
+
+async function clinvarResidue(
+  f: FetchLike,
+  gene: string,
+  transcript: string,
+  sub: ProteinSubstitution | null,
+  out: LookupOutcome,
+): Promise<SourceStatus> {
+  if (!gene || !sub || sub.altAa === sub.refAa || sub.altAa === '*') return 'skipped';
+  // A wildcard (V600*) is cut off by ClinVar for busy residues, so every possible change is listed.
+  const alts = [...AMINO_ACIDS].filter((a) => a !== sub.refAa).map((a) => `${sub.refAa}${sub.pos}${a}`);
+  const term = `${gene}[gene] AND (${alts.join(' OR ')})`;
+  const search = (await getJson(f, `${API.eutils}/esearch.fcgi?db=clinvar&retmode=json&retmax=200&term=${encodeURIComponent(term)}`)) as {
+    esearchresult?: { idlist?: string[] };
+  };
+  const ids = search?.esearchresult?.idlist ?? [];
+  if (ids.length === 0) return 'not found';
+  const sum = (await getJson(f, `${API.eutils}/esummary.fcgi?db=clinvar&retmode=json&id=${ids.join(',')}`)) as {
+    result?: Record<string, ClinvarSummary> & { uids?: string[] };
+  };
+  const r = sum?.result;
+  let found = 0;
+  for (const uid of r?.uids ?? []) {
+    const rec = r![uid] as ClinvarSummary;
+    const cls = rec?.oncogenicity_classification?.description ?? '';
+    if (!rec || !isOncogenicClass(cls)) continue;
+    const m = clinvarResidueMatch(rec.title, transcript, sub);
+    if (!m) continue;
+    found++;
+    const same = m.altAa === sub.altAa;
+    out.suggestions.push(
+      suggestion({
+        step: '6.4',
+        field: same ? 'Same change classified (ClinVar)' : 'Same residue classified (ClinVar)',
+        value: `${gene} ${m.short}: ${cls}`,
+        detail: `${rec.title}. ${rec.oncogenicity_classification?.review_status ?? ''}; ${rec.accession}.`,
+        source: 'ClinVar (same residue)',
+        url: `https://www.ncbi.nlm.nih.gov/clinvar/variation/${rec.uid}/`,
+        target: {
+          kind: 'priorClassification',
+          scope: same ? 'same change' : 'same residue',
+          db: 'ClinVar',
+          gene,
+          variant: m.short,
+          missense: m.altAa !== '*',
+          classification: cls,
+          status: rec.oncogenicity_classification?.review_status ?? '',
+          ref: rec.accession,
+        },
+      }),
+    );
+  }
+  return found > 0 ? 'ok' : 'not found';
+}
+
+const CIVIC_ASSERTIONS = `{ assertions(assertionType: ONCOGENIC, first: 500) { nodes { id name significance status
+  molecularProfile { variants { name feature { name } } } } } }`;
+
+const CIVIC_CLASS: Record<string, string> = { ONCOGENIC: 'Oncogenic', LIKELY_ONCOGENIC: 'Likely oncogenic' };
+
+async function civicAssertions(f: FetchLike, gene: string, sub: ProteinSubstitution | null, out: LookupOutcome): Promise<SourceStatus> {
+  if (!gene || !sub) return 'skipped';
+  const json = (await getJson(f, API.civic, postJson({ query: CIVIC_ASSERTIONS }))) as {
+    data?: {
+      assertions: {
+        nodes: {
+          id: number;
+          name: string;
+          significance: string;
+          status: string;
+          molecularProfile: { variants: { name: string; feature: { name: string } }[] };
+        }[];
+      };
+    };
+  };
+  const nodes = json?.data?.assertions.nodes;
+  if (!nodes) throw new Error('no data');
+  let found = 0;
+  for (const a of nodes) {
+    const cls = CIVIC_CLASS[a.significance];
+    if (!cls || a.status === 'REJECTED') continue;
+    const vs = a.molecularProfile.variants;
+    if (vs.length !== 1 || vs[0]!.feature.name.toUpperCase() !== gene) continue; // single-variant profiles only
+    const theirs = parseProteinSubstitution(`p.${vs[0]!.name.trim()}`);
+    if (!theirs || theirs.refAa !== sub.refAa || theirs.pos !== sub.pos) continue;
+    found++;
+    const same = theirs.altAa === sub.altAa;
+    const status = a.status === 'ACCEPTED' ? 'accepted' : 'submitted, not yet accepted';
+    out.suggestions.push(
+      suggestion({
+        step: '6.4',
+        field: same ? 'Same change classified (CIViC)' : 'Same residue classified (CIViC)',
+        value: `${gene} ${theirs.short}: ${cls}`,
+        detail: `CIViC assertion ${a.name} (${status}).`,
+        source: 'CIViC assertions',
+        url: `https://civicdb.org/assertions/${a.id}`,
+        target: {
+          kind: 'priorClassification',
+          scope: same ? 'same change' : 'same residue',
+          db: 'CIViC',
+          gene,
+          variant: theirs.short,
+          missense: theirs.altAa !== '*' && theirs.altAa !== theirs.refAa,
+          classification: cls,
+          status,
+          ref: a.name,
+        },
+      }),
+    );
+  }
+  if (found > 0) {
+    note(out, {
+      step: '6.4',
+      source: 'CIViC assertions',
+      tone: 'caution',
+      url: 'https://civicdb.org',
+      text: 'CIViC names variants by residue number without a transcript. Check that its numbering matches yours.',
+    });
+  }
+  return found > 0 ? 'ok' : 'not found';
 }

@@ -90,6 +90,17 @@ Paste e.g. `NM_000251.3 c.2027C>T p.Ser676Leu` in "Look up a variant online" (`s
   stay the resident's decisions.
 - Not fetched: OncoKB and COSMIC (licence/token), GeneBe and LitVar2 (refuse browser calls) — links only.
 - `npm run test:live` checks the real APIs still answer as expected.
+- **Gene + protein change** (`BRAF V600E`, added 2026-12-15, `lookup/resolveProtein.ts`): Ensembl's canonical
+  protein for the gene → variant recoder lists every genomic change giving that protein change → VEP names
+  each on the MANE Select RefSeq transcript (protein change must match) → the full lookup runs. Several
+  possible DNA changes: the user picks one. (Looking up "GENE:p." by gene name was rejected: for EGFR L858R
+  it returned three positions, one per transcript numbering.)
+- **Earlier classifications (OS1/OM4), suggestions only** (user's decision 2026-12-15): ClinVar records on
+  the same transcript at the same residue with an oncogenicity classification of Oncogenic / Likely
+  oncogenic (search lists all 19 changes at the residue, since ClinVar truncates wildcards), and CIViC
+  ONCOGENIC assertions (Oncogenic / Likely oncogenic, not rejected, single-variant profiles) at the same
+  residue. Same amino-acid change → hint on OS1; another missense at the residue, when the variant is a
+  missense → hint on OM4. Never ticked automatically.
 
 ### New questions from the lookup (marked TODO(clinical-review))
 16. **gnomAD "highest population MAF"** — the lookup takes the highest ancestry group (exome + genome
@@ -97,8 +108,11 @@ Paste e.g. `NM_000251.3 c.2027C>T p.Ser676Leu` in "Look up a variant online" (`s
     some groups out?
 17. **VEP consequence → variant type** mapping (e.g. `splice_donor_region_variant` → "other").
 19. **Gene role source** — OncoKB's cancer gene list "geneType" decides OM2 automatically. OK as the source?
-20. **OP1/SBP1 thresholds** — to decide these automatically, the SOP would need cut-offs per tool (REVEL,
-    AlphaMissense, CADD, SpliceAI). None are given, so they stay manual.
+20. **OP1/SBP1 thresholds** — ANSWERED 2026-12-15: keep manual (scores shown, no cut-offs).
+    **OP4 "extremely rare"** — ANSWERED 2026-12-15: automatic only when absent from gnomAD; no frequency cut-off.
+21. **Earlier classifications** — should "Likely oncogenic" (ClinVar, CIViC) be shown for OS1/OM4 as well as
+    "Oncogenic"? Should CIViC assertions that are submitted but not yet accepted be shown? Both are shown
+    now, labelled.
 18. **ClinVar germline P/LP box** — ticked on accept for Pathogenic, Likely pathogenic, Pathogenic/Likely
     pathogenic only.
 

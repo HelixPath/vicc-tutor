@@ -28,13 +28,17 @@ export function fillCoords(draft: CaseEvidence, id: VariantIdentity, build: Geno
 
 /** Facts for the automatic criteria, taken from a finished lookup. */
 export function autoFactsFrom(outcome: Pick<LookupOutcome, 'suggestions'>): AutoFacts {
-  const facts: AutoFacts = { variantType: null, gnomad: null, hotspot: null, geneRole: null };
+  const facts: AutoFacts = { variantType: null, gnomad: null, hotspot: null, geneRole: null, priors: [] };
   for (const s of outcome.suggestions) {
     const t = s.target;
     if (t.kind === 'variantType') facts.variantType = t.value;
     else if (t.kind === 'gnomad') facts.gnomad = { absent: t.absent, maxMaf: t.maxMaf, version: t.version };
     else if (t.kind === 'hotspotCounts') facts.hotspot = { atResidue: t.atResidue, exact: t.exact };
     else if (t.kind === 'geneRole') facts.geneRole = t.role;
+    else if (t.kind === 'priorClassification') {
+      const { scope, db, gene, variant, missense, classification, status } = t;
+      facts.priors!.push({ scope, db, gene, variant, missense, classification, status, url: s.url });
+    }
   }
   return facts;
 }

@@ -3,6 +3,7 @@
 // the resident chooses the prediction / status in the wizard.
 
 import type { VariantType } from '../engine/types';
+import { parseProteinSubstitution, type ProteinSubstitution } from './parse';
 import type { Coords } from './types';
 
 // --------------------------------------------------------------------------- Ensembl VEP
@@ -13,6 +14,8 @@ export interface VepTranscript {
   consequence_terms?: string[];
   hgvsc?: string;
   hgvsp?: string;
+  /** Set on the MANE Select transcript when VEP is called with mane=1. */
+  mane_select?: string;
   protein_start?: number;
   amino_acids?: string;
   am_class?: string;
@@ -219,6 +222,26 @@ export interface ClinvarSummary {
   title: string;
   accession: string;
   germline_classification?: { description?: string; review_status?: string };
+  oncogenicity_classification?: { description?: string; review_status?: string };
+}
+
+/** The 20 standard amino acids, one-letter codes. */
+export const AMINO_ACIDS = 'ACDEFGHIKLMNPQRSTVWY';
+
+/** A ClinVar title on the same transcript (any version) with a substitution at the same residue, or null. */
+export function clinvarResidueMatch(title: string, transcript: string, sub: ProteinSubstitution): ProteinSubstitution | null {
+  const base = transcript.split('.')[0]!.toUpperCase();
+  const m = /^(NM_\d+)(?:\.\d+)?(?:\([^)]*\))?:c\.\S+ \((p\.[^)]+)\)/i.exec(title.trim());
+  if (!m || m[1]!.toUpperCase() !== base) return null;
+  const theirs = parseProteinSubstitution(m[2]!);
+  return theirs && theirs.refAa === sub.refAa && theirs.pos === sub.pos ? theirs : null;
+}
+
+// TODO(clinical-review): ClinVar oncogenicity classes shown as prior classifications for OS1 / OM4.
+const ONCOGENIC_CLASSES = new Set(['oncogenic', 'likely oncogenic']);
+
+export function isOncogenicClass(description: string | undefined): boolean {
+  return ONCOGENIC_CLASSES.has((description ?? '').trim().toLowerCase());
 }
 
 /** Does a ClinVar title such as "NM_000251.3(MSH2):c.2027C>T (p.Ser676Leu)" name exactly this change?
@@ -255,7 +278,8 @@ export function featuresAt(entry: UniprotEntry, residue: number): UniprotFeature
 }
 
 export function describeFeature(f: UniprotFeature): string {
-  const range = f.location.start.value === f.location.end.value ? `${f.location.start.value}` : `${f.location.start.value}–${f.location.end.value}`;
+  const range =
+    f.location.start.value === f.location.end.value ? `${f.location.start.value}` : `${f.location.start.value}–${f.location.end.value}`;
   return `${f.type}${f.description ? `: ${f.description}` : ''} (${range})`;
 }
 

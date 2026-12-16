@@ -41,10 +41,22 @@ describe('autoCriteria', () => {
   });
 
   it.each([
-    [{ atResidue: 897, exact: 833 }, { OS3: true, OM3: false, OP3: false }],
-    [{ atResidue: 20, exact: 12 }, { OS3: false, OM3: true, OP3: false }],
-    [{ atResidue: 20, exact: 3 }, { OS3: false, OM3: false, OP3: true }],
-    [{ atResidue: 6, exact: 0 }, { OS3: false, OM3: false, OP3: false }],
+    [
+      { atResidue: 897, exact: 833 },
+      { OS3: true, OM3: false, OP3: false },
+    ],
+    [
+      { atResidue: 20, exact: 12 },
+      { OS3: false, OM3: true, OP3: false },
+    ],
+    [
+      { atResidue: 20, exact: 3 },
+      { OS3: false, OM3: false, OP3: true },
+    ],
+    [
+      { atResidue: 6, exact: 0 },
+      { OS3: false, OM3: false, OP3: false },
+    ],
   ])('hotspot %j', (hotspot, expected) => expect(met({ hotspot })).toEqual(expected));
 
   it('reasons name the data', () => {
@@ -55,7 +67,15 @@ describe('autoCriteria', () => {
 });
 
 describe('autoFactsFrom', () => {
-  const s = (target: Suggestion['target']): Suggestion => ({ id: target.kind, step: '6.2', field: '', value: '', source: 'gnomAD', target, status: 'pending' });
+  const s = (target: Suggestion['target']): Suggestion => ({
+    id: target.kind,
+    step: '6.2',
+    field: '',
+    value: '',
+    source: 'gnomAD',
+    target,
+    status: 'pending',
+  });
   it('collects facts from lookup suggestions', () => {
     expect(
       autoFactsFrom({
@@ -67,6 +87,12 @@ describe('autoFactsFrom', () => {
           s({ kind: 'uniprotAccession', accession: 'P1' }),
         ],
       }),
-    ).toEqual({ variantType: 'missense', gnomad: { absent: false, maxMaf: 0.02, version: 'v4' }, hotspot: { atResidue: 5, exact: 2 }, geneRole: 'TSG' });
+    ).toEqual({
+      variantType: 'missense',
+      gnomad: { absent: false, maxMaf: 0.02, version: 'v4' },
+      hotspot: { atResidue: 5, exact: 2 },
+      geneRole: 'TSG',
+      priors: [],
+    });
   });
 });

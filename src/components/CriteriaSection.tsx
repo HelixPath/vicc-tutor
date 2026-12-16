@@ -1,4 +1,6 @@
-import { CHECK_SOURCES } from '../content/autoText';
+import { AUTO_TEXT, CHECK_SOURCES } from '../content/autoText';
+import { suggestedCriteria } from '../engine/autoCriteria';
+import { autoFactsFrom } from '../lookup/apply';
 import { CALC_TEXT } from '../content/calcText';
 import { RESOURCES } from '../content/resources';
 import { CLASS_BANDS } from '../engine/classify';
@@ -55,6 +57,7 @@ export function CriteriaSection() {
   const autoCodes = Object.keys(auto) as CriterionCode[];
   const judgement = CRITERIA.filter((c) => !auto[c.code]).length;
   const gene = variant.gene.trim();
+  const hintsFor = suggestedCriteria(autoFactsFrom(lookup));
 
   return (
     <section aria-labelledby="calc-h" className="space-y-6">
@@ -106,6 +109,7 @@ export function CriteriaSection() {
                     const changed = a && a.met !== on;
                     const facts = gene ? lookup.suggestions.filter((s) => FACTS_FOR[c.code]?.(s)) : [];
                     const checks = gene && !a ? (CHECK_SOURCES[c.code] ?? []) : [];
+                    const hints = a ? [] : (hintsFor[c.code] ?? []);
                     return (
                       <div
                         key={c.code}
@@ -133,7 +137,7 @@ export function CriteriaSection() {
                             </span>
                           )}
                         </button>
-                        {(a || facts.length > 0 || checks.length > 0) && (
+                        {(a || facts.length > 0 || checks.length > 0 || hints.length > 0) && (
                           <div className="space-y-1 border-t border-slate-200 px-3 py-2 text-xs">
                             {a ? (
                               <p>
@@ -147,6 +151,28 @@ export function CriteriaSection() {
                               </p>
                             ) : (
                               gene && <p className="font-semibold text-slate-800">Your judgement</p>
+                            )}
+                            {hints.length > 0 && (
+                              <div className="rounded bg-sky-50 p-2">
+                                <p>
+                                  <span className="mr-1 rounded bg-sky-200 px-1.5 py-0.5 font-semibold text-sky-950">
+                                    {AUTO_TEXT.suggestedTag}
+                                  </span>
+                                  {on ? '' : AUTO_TEXT.suggestedHelp}
+                                </p>
+                                <ul className="mt-1 space-y-1">
+                                  {hints.map((h) => (
+                                    <li key={h.text}>
+                                      {h.text}{' '}
+                                      {h.url && (
+                                        <a className="text-blue-800 underline" href={h.url} target="_blank" rel="noopener noreferrer">
+                                          Open record<span className="sr-only"> in {h.source} (opens in a new tab)</span>
+                                        </a>
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
                             )}
                             {!a &&
                               facts.map((s) => (

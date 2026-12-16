@@ -19,6 +19,12 @@ export const AUTO_TEXT = {
   hotspot: 'cancerhotspots.org: {residue} tumours at the residue, {exact} with this exact change. {explanation}',
   hotspotOther: 'Hotspot tier from the counts is {tier}, not {code}.',
   hotspotNone: 'Hotspot counts give no tier, so {code} does not apply.',
+  // Prior classifications (suggestions for OS1 / OM4; never ticked automatically).
+  priorSame: '{db} classifies {gene} {variant} as {classification} ({status}).',
+  priorResidue:
+    '{db} classifies {gene} {variant}, a different change at this residue, as {classification} ({status}). The SOP asks that your change be at least about as different from the reference amino acid as that one.',
+  suggestedTag: 'Suggested',
+  suggestedHelp: 'Not ticked: check the record and click the criterion if it applies.',
 } as const;
 
 /** Where to look for criteria the user decides. */

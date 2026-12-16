@@ -129,11 +129,46 @@ describe('online lookup', () => {
     const calc = screen.getByRole('region', { name: 'Score calculator' });
     expect(within(calc).getAllByText(/REVEL score:/).length).toBe(2); // shown with OP1 and SBP1
     expect(within(calc).queryByText(/Gene role:/)).toBeNull(); // OVS1 and OM2 are already decided for a missense
+    // Earlier classifications are suggested on OS1 / OM4 but not ticked.
+    expect(within(calc).getAllByText('Suggested').length).toBe(2);
+    expect(within(calc).getByText(/CIViC classifies MSH2 S676L as oncogenic \(submitted, not yet accepted\)/)).toBeInTheDocument();
+    expect(within(calc).getByText(/ClinVar classifies MSH2 S676P, a different change at this residue/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^OS1/ })).toHaveAttribute('aria-pressed', 'false');
     // Changing an automatic choice is marked.
     await user.click(screen.getByRole('button', { name: /^OP4/ }));
     expect(screen.getByText('Changed by you.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Reset to online data' }));
     expect(screen.getByRole('button', { name: /^OP4/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('a gene and protein change offers a choice when several DNA changes fit, then looks up the one picked', async () => {
+    const { mockFetch, msh2Routes } = await import('./fixtures/lookupMocks');
+    const mane = (hgvsc: string) => [
+      {
+        transcript_consequences: [
+          { transcript_id: 'NM_000251.3', gene_symbol: 'MSH2', mane_select: 'E', hgvsc, hgvsp: 'NP_1:p.Ser676Leu' },
+        ],
+      },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      mockFetch([
+        [/lookup\/symbol/, () => Response.json({ Transcript: [{ id: 'ENST1', is_canonical: 1, Translation: { id: 'ENSP1' } }] })],
+        [/variant_recoder/, () => Response.json([{ T: { hgvsg: ['NC_2:g.1C>T', 'NC_2:g.2C>A'] } }])],
+        [/vep\/human\/hgvs\/NC_2%3Ag\.1/, () => Response.json(mane('NM_000251.3:c.2027C>T'))],
+        [/vep\/human\/hgvs\/NC_2%3Ag\.2/, () => Response.json(mane('NM_000251.3:c.2028C>A'))],
+        ...msh2Routes(),
+      ]),
+    );
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText(/Transcript and c\. change, or a gene/), 'MSH2 S676L');
+    await user.click(screen.getByRole('button', { name: 'Look up' }));
+    expect(await screen.findByText(/MSH2 p\.S676L can come from more than one DNA change/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'NM_000251.3 c.2027C>T p.Ser676Leu' }));
+    expect(await screen.findByText('Ensembl VEP: ok')).toBeInTheDocument();
+    expect(screen.getByText(/You chose this one of 2 possible DNA changes/)).toBeInTheDocument();
+    expect(useCaseStore.getState().calcSelected).toEqual(['OP4']);
   });
 
   it('shows an error for input it cannot read', async () => {

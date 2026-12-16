@@ -14,6 +14,8 @@ export type SourceName =
   | 'UniProt'
   | 'cancerhotspots.org'
   | 'CIViC'
+  | 'CIViC assertions'
+  | 'ClinVar (same residue)'
   | 'MaveDB'
   | 'OncoKB gene list';
 
@@ -45,7 +47,24 @@ export type SuggestionTarget =
   | { kind: 'hotspotCounts'; atResidue: number; exact: number }
   | { kind: 'uniprotAccession'; accession: string }
   | { kind: 'domainDescription'; text: string }
-  | { kind: 'geneRole'; role: GeneRole; oncokbType: string };
+  | { kind: 'geneRole'; role: GeneRole; oncokbType: string }
+  | {
+      kind: 'priorClassification';
+      /** Same amino-acid change (OS1) or a different change at the same residue (OM4). */
+      scope: 'same change' | 'same residue';
+      db: 'ClinVar' | 'CIViC';
+      gene: string;
+      /** One-letter change as the database names it, e.g. "V600K". */
+      variant: string;
+      /** True when the other change is a missense (OM4 compares missense changes). */
+      missense: boolean;
+      /** e.g. "Oncogenic", "Likely oncogenic". */
+      classification: string;
+      /** Review status (ClinVar) or curation status (CIViC). */
+      status: string;
+      /** ClinVar accession or CIViC assertion id (AID…). */
+      ref: string;
+    };
 
 export interface Suggestion {
   id: string;
@@ -81,5 +100,4 @@ export interface LookupOutcome {
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
-export const buildCoords = (id: VariantIdentity, build: GenomeBuild): Coords | null =>
-  build === 'GRCh37' ? id.grch37 : id.grch38;
+export const buildCoords = (id: VariantIdentity, build: GenomeBuild): Coords | null => (build === 'GRCh37' ? id.grch37 : id.grch38);

@@ -23,6 +23,7 @@ export function LookupBar() {
   const lookup = useCaseStore((s) => s.lookup);
   const run = useCaseStore((s) => s.runLookup);
   const setGeneOnly = useCaseStore((s) => s.setGeneOnly);
+  const runProtein = useCaseStore((s) => s.runProteinLookup);
   const [text, setText] = useState(lookup.query);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -33,7 +34,8 @@ export function LookupBar() {
       return;
     }
     const g = parseGeneOnly(text);
-    if (g) setGeneOnly(g.gene, g.pDot);
+    if (g?.pDot) void runProtein(g.gene, g.pDot);
+    else if (g) setGeneOnly(g.gene, '');
     else setLocalError('Enter a transcript with c. change (NM_000251.3 c.2027C>T), a gene (MSH2), or a gene and change (BRAF V600E).');
   };
   const id = useId();
@@ -72,9 +74,9 @@ export function LookupBar() {
         </button>
       </form>
       <p className="mt-1 text-xs text-slate-600">
-        A transcript + c. change is looked up online (Ensembl and others) to fill in gene, HGVS and position, so links open the
-        variant itself. A gene alone opens gene pages. What the online lookup finds is listed below the links; nothing is
-        scored automatically.
+        A transcript + c. change, or a gene with a protein change (BRAF V600E), is looked up online (Ensembl and others): links then open
+        the variant itself, and criteria the data settle are scored for you. A protein change is placed on the MANE Select transcript. A
+        gene alone opens gene pages.
       </p>
 
       <div aria-live="polite">
@@ -83,7 +85,33 @@ export function LookupBar() {
             {localError}
           </p>
         )}
-        {running && <p className="mt-2 text-sm">Asking Ensembl, gnomAD, ClinVar, UniProt and others… this can take up to a minute.</p>}
+        {running && lookup.stage === 'resolving' && (
+          <p className="mt-2 text-sm">Finding the DNA change for {lookup.query} with Ensembl… this can take up to a minute.</p>
+        )}
+        {running && lookup.stage !== 'resolving' && (
+          <p className="mt-2 text-sm">Asking Ensembl, gnomAD, ClinVar, UniProt and others… this can take up to a minute.</p>
+        )}
+        {lookup.status === 'done' && lookup.choices.length > 0 && (
+          <div className="mt-2 rounded bg-blue-50 p-3 text-sm">
+            <p className="font-medium">{lookup.query} can come from more than one DNA change. Pick the one in your report:</p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {lookup.choices.map((c) => (
+                <li key={c.query}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setText(c.query);
+                      void run(c.query, undefined, c.origin);
+                    }}
+                    className="rounded border border-blue-700 bg-white px-3 py-1.5 font-mono hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-700"
+                  >
+                    {c.query}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {lookup.status === 'done' && lookup.error && (
           <p className="mt-2 rounded bg-red-50 p-2 text-sm font-medium text-red-800" role="alert">
             {lookup.error}
@@ -96,9 +124,7 @@ export function LookupBar() {
               {lookup.identity.pDot && `(${lookup.identity.pDot})`} · GRCh38 {fmt(lookup.identity.grch38)} · GRCh37{' '}
               {fmt(lookup.identity.grch37)}
             </p>
-            <p>
-              Looked up {lookup.fetchedOn}. Findings are listed under the links.
-            </p>
+            <p>Looked up {lookup.fetchedOn}. Findings are listed under the links.</p>
             <ul className="flex flex-wrap gap-1.5" aria-label="Sources">
               {Object.entries(lookup.sources).map(([name, st]) => (
                 <li key={name} className={`rounded px-2 py-0.5 text-xs ${STATUS_STYLE[st]}`}>
