@@ -51,14 +51,16 @@ Genet Med 2022). Teaching tool only — not for clinical sign-out.
   are JavaScript apps, so their variant routes need a check in a real browser (TODO in links.ts).
 
 ## Interface (changed 2026-12-15 at the user's request)
-Two tabs (URL hash #links, #calculator). The 9-step guided wizard was **removed** at the user's request
+One page (changed from two tabs on 2026-12-15 at the user's request): the lookup box at the top, then
+the source links, the criteria to click, and the "Found online" facts in one column, with the score and
+its explanation in a panel fixed on the right (below the page on narrow screens). The 9-step guided wizard was **removed** at the user's request
 (its code is in git history, commit before "Remove guided steps"). The evidence engine (`evaluate.ts`) and
 its tests are kept but no screen uses it now; the calculator uses its `resolveExclusions`.
-- **Variant & links** (start page): one box takes `NM_… c.…` (looked up online), a gene (`MSH2`) or a gene and
+- **Lookup and sources**: one box takes `NM_… c.…` (looked up online), a gene (`MSH2`) or a gene and
   change (`BRAF V600E`). Every source opens as a card on that variant or gene; a badge says whether it opens
   the variant, the gene, or only the home page. What the lookup finds is listed under the links as facts,
-  grouped by source; nothing is scored automatically.
-- **Score calculator**: after a lookup, criteria the SOP's own definitions settle from the data are decided
+  grouped by source.
+- **Score calculator** (same page): after a lookup, criteria the SOP's own definitions settle from the data are decided
   automatically (`engine/autoCriteria.ts`, wording in `content/autoText.ts`) and pre-selected:
   OVS1/OM2/SBP2 ruled out by variant type (VEP); OM2 met for in-frame indel in oncogene/TSG or stop-loss in
   TSG (gene role from OncoKB's public cancer gene list); OP4 met when absent from gnomAD; SBS1/SBVS1 from the

@@ -9,7 +9,10 @@ beforeEach(() => {
   useCaseStore.getState().reset();
   window.location.hash = '';
   // CIViC id lookups on the links page: answer with a gene id only.
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ data: { gene: { id: 22, variants: { nodes: [] } } } })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ data: { gene: { id: 22, variants: { nodes: [] } } } })),
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,18 +26,15 @@ describe('parseGeneOnly', () => {
   it.each([['NM_000251.3'], ['MSH2 c.2027C>T'], ['two words here']])('rejects %s', (input) => expect(parseGeneOnly(input)).toBeNull());
 });
 
-describe('tabs', () => {
-  it('opens on Variant & links and switches tabs', async () => {
-    const user = userEvent.setup();
+describe('one page', () => {
+  it('shows the lookup, sources, calculator and score together, with no tabs', () => {
     render(<App />);
-    const nav = screen.getByRole('navigation', { name: 'Sections' });
-    expect(within(nav).getByRole('link', { name: 'Variant & links' })).toHaveAttribute('aria-current', 'page');
-    await user.click(within(nav).getByRole('link', { name: 'Score calculator' }));
-    expect(screen.getByRole('heading', { name: 'Score calculator' })).toBeInTheDocument();
-    expect(window.location.hash).toBe('#calculator');
-    expect(within(nav).queryByRole('link', { name: 'Guided steps' })).toBeNull();
-    await user.click(within(nav).getByRole('link', { name: 'Variant & links' }));
+    expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Variant or gene' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sources' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Score calculator' })).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Calculated score' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^OS3/ })).toBeInTheDocument();
   });
 });
 
@@ -45,11 +45,20 @@ describe('links page', () => {
     expect(screen.getByText(/Enter a variant or a gene above/)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Transcript and c\. change, or a gene/), 'BRAF V600E');
     await user.click(screen.getByRole('button', { name: 'Look up' }));
-    expect(screen.getByRole('heading', { name: /Sources for BRAF p\.V600E/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /OncoKB \(variant\)/ })).toHaveAttribute('href', 'https://www.oncokb.org/gene/BRAF/V600E');
-    expect(screen.getByRole('link', { name: /cancerhotspots\.org/ })).toHaveAttribute('href', 'https://www.cancerhotspots.org/#/residue/BRAF/V600');
-    expect(screen.getByRole('link', { name: /gnomAD/ })).toHaveAttribute('href', 'https://gnomad.broadinstitute.org/gene/BRAF?dataset=gnomad_r4');
-    expect(await screen.findByRole('link', { name: /CIViC/ })).toHaveAttribute('href', 'https://civicdb.org/features/22');
+    const sources = screen.getByRole('region', { name: /Sources for BRAF p\.V600E/ });
+    expect(within(sources).getByRole('link', { name: /OncoKB \(variant\)/ })).toHaveAttribute(
+      'href',
+      'https://www.oncokb.org/gene/BRAF/V600E',
+    );
+    expect(within(sources).getByRole('link', { name: /cancerhotspots\.org/ })).toHaveAttribute(
+      'href',
+      'https://www.cancerhotspots.org/#/residue/BRAF/V600',
+    );
+    expect(within(sources).getByRole('link', { name: /gnomAD/ })).toHaveAttribute(
+      'href',
+      'https://gnomad.broadinstitute.org/gene/BRAF?dataset=gnomad_r4',
+    );
+    expect(await within(sources).findByRole('link', { name: /CIViC/ })).toHaveAttribute('href', 'https://civicdb.org/features/22');
     for (const a of screen.getAllByRole('link', { name: /opens in a new tab/ })) expect(a).toHaveAttribute('target', '_blank');
   });
 });
@@ -57,7 +66,6 @@ describe('links page', () => {
 describe('calculator page', () => {
   it('clicking criteria updates the score, shows exclusions and can be cleared', async () => {
     const user = userEvent.setup();
-    window.location.hash = '#calculator';
     render(<App />);
     const score = screen.getByRole('complementary', { name: 'Calculated score' });
     expect(within(score).getByText(/Nothing selected yet/)).toBeInTheDocument();
@@ -84,7 +92,7 @@ describe('calculator page', () => {
   });
 });
 
-describe('online lookup on the links page', () => {
+describe('online lookup', () => {
   it('fills the variant, links open the variant, findings are listed and nothing is scored', async () => {
     const { mockFetch, msh2Routes } = await import('./fixtures/lookupMocks');
     vi.stubGlobal('fetch', mockFetch(msh2Routes()));
@@ -94,24 +102,33 @@ describe('online lookup on the links page', () => {
     await user.click(screen.getByRole('button', { name: 'Look up' }));
     expect(await screen.findByText('Ensembl VEP: ok')).toBeInTheDocument();
     expect(useCaseStore.getState().evidence.variant).toMatchObject({ gene: 'MSH2', pos: 47476388, ref: 'C', alt: 'T' });
-    expect(screen.getByRole('link', { name: /^gnomAD/ })).toHaveAttribute('href', 'https://gnomad.broadinstitute.org/variant/2-47476388-C-T?dataset=gnomad_r4');
+    const sources = screen.getByRole('region', { name: /Sources for MSH2/ });
+    expect(within(sources).getByRole('link', { name: /^gnomAD/ })).toHaveAttribute(
+      'href',
+      'https://gnomad.broadinstitute.org/variant/2-47476388-C-T?dataset=gnomad_r4',
+    );
     const found = screen.getByRole('region', { name: /Found online/ });
     expect(within(found).getByText(/not in gnomAD v4/)).toBeInTheDocument();
     expect(within(found).getByText(/VCV000433893/)).toBeInTheDocument();
     // Criteria the SOP settles from the data are pre-selected; the rest is left to the user.
     expect(useCaseStore.getState().calcSelected).toEqual(['OP4']);
-    expect(screen.getByRole('button', { name: /Score: \+1 \(VUS\).*criteria decided automatically/ })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /open calculator/ }));
+    expect(screen.getByText(/6 criteria were decided automatically/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^OP4/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getAllByText('Automatic: applies').length).toBe(1);
     expect(screen.getAllByText('Automatic: does not apply').length).toBe(5);
-    expect(screen.getByText(/Not found in gnomAD v4 \(gnomad_r4\)\./, { selector: 'p' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Score calculator' })).getByText(/Not found in gnomAD v4 \(gnomad_r4\)\./, {
+        selector: 'p',
+      }),
+    ).toBeInTheDocument();
     const score = screen.getByRole('complementary', { name: 'Calculated score' });
+    expect(within(score).getAllByText('+1').length).toBeGreaterThan(0);
     expect(within(score).getByText(/OP4 .*\[Automatic: Not found in gnomAD/)).toBeInTheDocument();
     // Judgement criteria show the relevant facts and where to check.
     expect(screen.getAllByText('Your judgement').length).toBeGreaterThan(5);
-    expect(screen.getAllByText(/REVEL score:/).length).toBe(2); // shown with OP1 and SBP1
-    expect(screen.queryByText(/Gene role:/)).toBeNull(); // OVS1 and OM2 are already decided for a missense
+    const calc = screen.getByRole('region', { name: 'Score calculator' });
+    expect(within(calc).getAllByText(/REVEL score:/).length).toBe(2); // shown with OP1 and SBP1
+    expect(within(calc).queryByText(/Gene role:/)).toBeNull(); // OVS1 and OM2 are already decided for a missense
     // Changing an automatic choice is marked.
     await user.click(screen.getByRole('button', { name: /^OP4/ }));
     expect(screen.getByText('Changed by you.')).toBeInTheDocument();
