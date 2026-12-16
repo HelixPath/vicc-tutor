@@ -708,6 +708,7 @@ async function clinvarResidue(
 const CIVIC_ASSERTIONS = `{ assertions(assertionType: ONCOGENIC, first: 500) { nodes { id name significance status
   molecularProfile { variants { name feature { name } } } } } }`;
 
+// User's decision 2026-12-15: Likely oncogenic is suggested too; submitted (not yet accepted) assertions are shown, labelled.
 const CIVIC_CLASS: Record<string, string> = { ONCOGENIC: 'Oncogenic', LIKELY_ONCOGENIC: 'Likely oncogenic' };
 
 async function civicAssertions(f: FetchLike, gene: string, sub: ProteinSubstitution | null, out: LookupOutcome): Promise<SourceStatus> {

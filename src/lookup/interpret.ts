@@ -237,7 +237,8 @@ export function clinvarResidueMatch(title: string, transcript: string, sub: Prot
   return theirs && theirs.refAa === sub.refAa && theirs.pos === sub.pos ? theirs : null;
 }
 
-// TODO(clinical-review): ClinVar oncogenicity classes shown as prior classifications for OS1 / OM4.
+// ClinVar oncogenicity classes shown as prior classifications for OS1 / OM4 (user's decision 2026-12-15:
+// Likely oncogenic is suggested too).
 const ONCOGENIC_CLASSES = new Set(['oncogenic', 'likely oncogenic']);
 
 export function isOncogenicClass(description: string | undefined): boolean {

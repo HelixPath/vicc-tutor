@@ -110,9 +110,8 @@ Paste e.g. `NM_000251.3 c.2027C>T p.Ser676Leu` in "Look up a variant online" (`s
 19. **Gene role source** — OncoKB's cancer gene list "geneType" decides OM2 automatically. OK as the source?
 20. **OP1/SBP1 thresholds** — ANSWERED 2026-12-15: keep manual (scores shown, no cut-offs).
     **OP4 "extremely rare"** — ANSWERED 2026-12-15: automatic only when absent from gnomAD; no frequency cut-off.
-21. **Earlier classifications** — should "Likely oncogenic" (ClinVar, CIViC) be shown for OS1/OM4 as well as
-    "Oncogenic"? Should CIViC assertions that are submitted but not yet accepted be shown? Both are shown
-    now, labelled.
+21. **Earlier classifications** — ANSWERED 2026-12-15: "Likely oncogenic" is suggested as well as
+    "Oncogenic"; CIViC assertions that are submitted but not yet accepted are shown (labelled).
 18. **ClinVar germline P/LP box** — ticked on accept for Pathogenic, Likely pathogenic, Pathogenic/Likely
     pathogenic only.
 
